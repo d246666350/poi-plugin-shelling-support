@@ -1,0 +1,35 @@
+{
+  "name": "poi-plugin-shelling-support",
+  "version": "0.1.0",
+  "description": "炮击支援舰队自动编成 —— 从 poi 读取舰娘/装备/舰队，按费效比算出道中与决战两套编成",
+  "main": "index.es",
+  "author": {
+    "name": "止水"
+  },
+  "license": "MIT",
+  "keywords": [
+    "poi",
+    "kancolle",
+    "poi-plugin",
+    "support"
+  ],
+  "poiPlugin": {
+    "title": "支援编成",
+    "description": "按费效比自动编成炮击支援（道中 / 决战双支援）",
+    "icon": "fa/anchor"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/d246666350/poi-plugin-shelling-support.git"
+  },
+  "bugs": {
+    "url": "https://github.com/d246666350/poi-plugin-shelling-support/issues"
+  },
+  "files": [
+    "index.es",
+    "app/",
+    "README.md",
+    "LICENSE"
+  ],
+  "homepage": "https://github.com/d246666350/poi-plugin-shelling-support#readme"
+}
