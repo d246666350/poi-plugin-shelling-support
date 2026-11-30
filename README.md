@@ -1,71 +1,56 @@
 # poi-plugin-shelling-support
 
-炮击支援舰队自动编成 —— poi 插件（0.1.0）
+炮击支援舰队自动编成 —— poi 插件。
 
 > npm 上 `poi-plugin-kc-support` 已被别人占用（青流颜，做的是同一件事），所以本插件叫 **poi-plugin-shelling-support**。
 
 ## 它做什么
 
-从 poi 读舰娘 / 装备 / 舰队 1~4，整理成网页版计算器要的格式，
-一键把数据推给「炮击支援计算器」，那边直接开始编队。
+从 poi 读舰娘 / 装备 / 舰队 1~4，按费效比（或纯收益）自动配出道中与决战两套炮击支援编成。
 
-- **排除舰队**：默认排除第 1 舰队的舰娘；这些舰娘身上的装备也会从可用库存里去掉
-  （游戏里同一件装备不能同时装在两个舰队）
-- **只用闪**：勾上后只考虑 cond ≥ 50 的舰娘
-- 两个开关都记在 `localStorage`
-- 数据变化（出击、换装、远征回来）会**自动同步**给页面，一般不用手点；
-  「获取数据」只是手动重推一次，「刷新页面」是整页重载
+- **原生面板**：直接读 `info.ships` / `info.equips` / `info.fleets`，**不开端口、不起服务、不 iframe**，纯计算 + React 面板
+- **双支援**：道中 / 决战两队，目标各自选，装备按「优先队 → 另一队」顺序分配，两队不共用任何一艘舰、任何一件装备
+- **战术目标**：击沉 / 大破 / 中破（伤害档位按 0.75×耐久、0.5×耐久）
+- **优化目标**：费效比（期望收益 ÷ 燃料弹药）或纯收益最大
+- **编成模板**：3BB1CV2DD（wiki 标准）/ 4CA2DD / 2BB1CVL2DD / 3BB3DD / 自由
+- **排除舰队**：勾选第 1~4 舰队，它们的舰娘与身上的装备整体不进候选池（默认第 1）
+- **只用闪**：只考虑 cond ≥ 50 的舰娘
+- **暴击**：暴击率 = ⌊√命中值⌋ + 1，暴击伤害 = 攻击力 × 1.5，击沉/大破/中破概率按暴击与普通命中加权
 
-## 安装位置
+## 安装
 
-```
-C:\Users\NINGMEI\AppData\Roaming\poi\plugins\
-├── package.json                      ← dependencies 里登记了本插件
-└── node_modules\poi-plugin-shelling-support\
-    ├── app\                          ← 网页版打包进来的副本（12 个文件，约 0.6 MB）
-    ├── package.json
-    └── index.es
-```
+poi 里「设置 → 插件」输入 `poi-plugin-shelling-support` 回车，或手动放进
+`<poi>/plugins/node_modules/poi-plugin-shelling-support/`。
 
-开发时改 `D:\deepseekworkzone\test\plugins\poi-plugin-shelling-support\`，
-然后复制到上面的 `node_modules` 目录，重启 poi。
+## 计算依据
 
-```powershell
-$dest = "C:\Users\NINGMEI\AppData\Roaming\poi\plugins\node_modules\poi-plugin-shelling-support"
-Remove-Item $dest -Recurse -Force
-Copy-Item "D:\deepseekworkzone\test\plugins\poi-plugin-shelling-support" $dest -Recurse
-```
+| 项目 | 公式 |
+|---|---|
+| 攻击力（水上舰） | `火力 + 4` |
+| 攻击力（空母） | `⌊(火力 + 雷装 + ⌊爆装×1.3⌋ − 1) × 1.5⌋ + 55`（无攻击机则打不出） |
+| 阈值 | `x ≤ 170 → x`；`x > 170 → 170 + √(x−170)` |
+| 命中项 | `⌊(64 + 2√Lv + 1.5√运 + Σ装备命中) × 阵形 × 疲劳⌋`（支援不吃改修/适重炮/蓝字命中） |
+| 回避项 | `回避软上限(⌊阵形 × (敌回避 + √(2×敌运))⌋)` |
+| 命中率 | `min(max(命中项 − 回避项, 10), 96) + 1 %` |
+| 暴击率 | `⌊√命中值⌋ + 1 %`（命中率含暴击，CL1 率 = 命中率 − 暴击率） |
+| 伤害 | `⌊攻击力 − (0.7×装甲 + 0.6×r)⌋`，r = 0..装甲-1 等概率 |
+| 支援消耗 | 燃料 50% + 弹药 80%（各自向上取整） |
 
-## 卸载 / 回滚
+数据：内置 870 艘舰 / 742 件装备 / 1631 条蓝字规则 / 882 艘深海栖舰（kcwiki + api_start2 + sakura 蓝字库），
+随插件打包在 `lib/`。
 
-1. 删掉 `node_modules\poi-plugin-shelling-support`
-2. 从 `plugins\package.json` 的 dependencies 里删掉 `poi-plugin-shelling-support`
-   （备份在 `plugins\package.json.bak`）
+## 自测
 
-## 数据约定
-
-插件把数据塞进 URL hash 交给网页版：
-
-```
-file:///D:/deepseekworkzone/test/projects/kancolle-support/index.html#import=<base64(JSON)>
+```bash
+node scripts/test-engine.cjs
 ```
 
-```json
-{
-  "v": 1,
-  "hq": 120,
-  "ships": [{ "id": 961, "lv": 151, "luck": 61, "exslot": true, "cond": 85, "fleet": 1 }],
-  "items": [{ "id": 75, "lv": 0 }],
-  "opt": { "excludeFleets": [1], "shinyOnly": true }
-}
-```
+28 项：数据量、速力列、伤害分布与逐点枚举一致、编成判定、空母无攻击机、一队/模板/三种目标/暴击率。
 
-网页版在 `index.html` 末尾的独立脚本里读这个 hash，
-`KC.setFleet()` / `KC.setInventory()` 灌进去，再按 `fleet` 勾排除、按 `cond` 过滤。
+## 已知近似
 
-## 已知限制
-
-- 网页版路径写死在 `index.es` 的 `APP_PATH`（本机 D 盘），换机器要改
-- 内嵌用 iframe + 本地静态服务（127.0.0.1:8791 起）
-- 外置浏览器那套已经去掉（poi 拦 `shell.openExternal`）
-- 同一艘舰的两份个体如果一份在排除舰队里，网页端按「舰娘 ID」排除，会连带另一份
+- 数值取 Lv99 满值（近代化改修最大值），等级只影响命中项
+- 支援发动率不计（只算发动后的收益）
+- 敌方阵形未建模：回避按 ×1.0、不套警戒阵的命中 debuff
+- 敌方回避缺失时按 65
+- 局部搜索是贪心的（最多 2 轮换舰，单队预算 6 秒）

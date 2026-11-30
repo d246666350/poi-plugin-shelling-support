@@ -3,133 +3,85 @@ import { connect } from 'react-redux'
 
 const h = React.createElement
 
-const APP_FILE = 'index.html'
-
-/** 插件自身目录（app/ 就在这里）；拿不到时退回本机开发路径 */
-function pluginDir() {
-  try { if (typeof __dirname === 'string' && __dirname) return __dirname } catch (e) {}
-  try { return decodeURIComponent(new URL('.', import.meta.url).pathname).replace(/^\//, '') } catch (e) {}
-  return 'D:/deepseekworkzone/test/projects/kancolle-support'
+/* ── 数据 + 引擎（原生，不起服务、不 iframe） ── */
+let ENGINE = null
+let LOAD_ERR = ''
+try {
+  ENGINE = require('./lib/load')()
+} catch (e) {
+  LOAD_ERR = e.message
 }
-const APP_DIR = pluginDir() + '/app'
-const PORTS = [8791, 8792, 8793, 8794, 8795]
 
 const S = {
-  wrap: { padding: '10px 14px', display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' },
-  bar: { display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', margin: '4px 0 8px', flexShrink: 0 },
-  label: { display: 'flex', alignItems: 'center', gap: 5, fontSize: 12.5, color: '#cbd5e0', lineHeight: '18px', margin: 0 },
-  cb: { margin: 0, padding: 0, width: 13, height: 13, position: 'relative', top: 0, flexShrink: 0 },
-  btn: {
-    padding: '5px 12px', borderRadius: 6, border: '1px solid #4a5568',
-    background: '#2d3748', color: '#e2e8f0', cursor: 'pointer', fontSize: 12.5,
-  },
-  dim: { color: '#a0aec0', fontSize: 12 },
-  frame: { flex: 1, width: '100%', border: '1px solid #2d3748', borderRadius: 6, background: '#0f1419' },
-  ok: { color: '#68d391', fontSize: 12 },
+  wrap: { padding: '8px 12px', fontSize: 12.5, height: '100%', overflow: 'auto', boxSizing: 'border-box' },
+  row: { display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap', margin: '6px 0' },
+  field: { display: 'flex', flexDirection: 'column', gap: 3, margin: 0 },
+  lab: { fontSize: 11.5, color: '#a0aec0' },
+  sel: { background: '#1a202c', color: '#e2e8f0', border: '1px solid #2d3748', borderRadius: 4, padding: '3px 6px', fontSize: 12 },
+  inp: { background: '#1a202c', color: '#e2e8f0', border: '1px solid #2d3748', borderRadius: 4, padding: '3px 6px', fontSize: 12, width: 70 },
+  chk: { display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#cbd5e0', lineHeight: '16px', margin: 0 },
+  cb: { margin: 0, width: 13, height: 13 },
+  btn: { padding: '5px 14px', borderRadius: 5, border: '1px solid #4a5568', background: '#2d3748', color: '#e2e8f0', cursor: 'pointer', fontSize: 12.5 },
+  btnPri: { padding: '5px 14px', borderRadius: 5, border: '1px solid #2b6cb0', background: '#2c5282', color: '#fff', cursor: 'pointer', fontSize: 12.5 },
+  dim: { color: '#a0aec0', fontSize: 11.5 },
+  ok: { color: '#68d391' },
+  bad: { color: '#fc8181' },
+  tbl: { borderCollapse: 'collapse', width: '100%', marginTop: 6, fontSize: 11.5 },
+  th: { textAlign: 'left', padding: '4px 6px', borderBottom: '1px solid #2d3748', color: '#a0aec0', fontWeight: 500, whiteSpace: 'nowrap' },
+  td: { padding: '3px 6px', borderBottom: '1px solid #1f2733', verticalAlign: 'top' },
+  h3: { margin: '12px 0 4px', fontSize: 13.5 },
 }
 
-function loadJSON(key, fallback) {
-  try {
-    const v = window.localStorage.getItem(key)
-    return v ? JSON.parse(v) : fallback
-  } catch (e) {
-    return fallback
-  }
+function ls (k, d) {
+  try { const v = window.localStorage.getItem(k); return v ? JSON.parse(v) : d } catch (e) { return d }
 }
-function saveJSON(key, val) {
-  try { window.localStorage.setItem(key, JSON.stringify(val)) } catch (e) {}
-}
+function save (k, v) { try { window.localStorage.setItem(k, JSON.stringify(v)) } catch (e) {} }
 
-class SupportView extends React.Component {
-  constructor(props) {
+const ENEMY_LIST = ENGINE ? ENGINE.enemyList.filter((e) => e[2] !== 13 && e[1].indexOf('小鬼') < 0 && e[3] + 0.7 * e[4] <= 183) : []
+const TYPE_NAME = { 2: '驱逐', 3: '轻巡', 4: '雷巡', 5: '重巡', 6: '重巡', 7: '轻母', 8: '战舰', 9: '战舰', 10: '浮游要塞', 11: '空母', 13: '潜水', 15: '补给', 16: '水上机母', 18: '装甲空母' }
+
+class Panel extends React.Component {
+  constructor (props) {
     super(props)
     this.state = {
-      excludeFleets: loadJSON('kc_poi_exclude_fleets', [1]),
-      shinyOnly: loadJSON('kc_poi_shiny_only', false),
-      url: '',
-      msg: '正在启动本地服务…',
+      excludeFleets: ls('kc_sup_exclude', [1]),
+      shinyOnly: ls('kc_sup_shiny', false),
+      dual: ls('kc_sup_dual', false),
+      prio: ls('kc_sup_prio', 'boss'),
+      eng: '1', form: '1',
+      metric: ls('kc_sup_metric', 'ratio'),
+      goal: ls('kc_sup_goal', 'kill'),
+      template: ls('kc_sup_template', 'free'),
+      minLv: 90,
+      targetAtk: 171,
+      enemyNight: '',
+      enemyBoss: '',
+      busy: false,
+      msg: '',
+      result: null,
     }
-    this.iframe = null
-    this.server = null
-    this.port = 0
   }
 
-  componentDidMount() {
-    this.startServer()
-    this.onMessage = (ev) => {
-      const d = ev.data
-      if (!d || d.type !== 'kc-ready') return
-      this.push()
-    }
-    window.addEventListener('message', this.onMessage)
+  componentDidMount () {
+    if (!ENGINE) this.setState({ msg: '引擎加载失败：' + LOAD_ERR })
   }
 
-  componentDidUpdate(prevProps) {
-    // poi 数据一变（出击、换装、远征回来…）就自动同步给页面
-    if (this.sig(prevProps) !== this.sig(this.props)) this.push()
+  toggleList (key, val) {
+    const cur = this.state[key].slice()
+    const i = cur.indexOf(val)
+    if (i >= 0) cur.splice(i, 1); else cur.push(val)
+    cur.sort()
+    this.setState({ [key]: cur })
+    save('kc_sup_' + (key === 'excludeFleets' ? 'exclude' : key), cur)
   }
 
-  componentWillUnmount() {
-    window.removeEventListener('message', this.onMessage)
+  set (k, v, storeKey) {
+    this.setState({ [k]: v })
+    if (storeKey) save(storeKey, v)
   }
 
-  /** 数据指纹：舰娘/装备数量 + 舰队编成 */
-  sig(props) {
-    const nShips = Object.keys(props.ships || {}).length
-    const nEquips = Object.keys(props.equips || {}).length
-    const fleets = (props.fleets || []).map((f) => (f.api_ship || []).join('.')).join('|')
-    return nShips + '/' + nEquips + '/' + fleets
-  }
-
-  /** 起一个只读静态服务，把网页版喂给 iframe */
-  startServer() {
-    if (this.server) return
-    let http, fs, path
-    try {
-      http = require('http')
-      fs = require('fs')
-      path = require('path')
-    } catch (e) {
-      this.setState({ msg: '当前环境拿不到 Node（' + e.message + '），请用「外置浏览器打开」' })
-      return
-    }
-    const MIME = {
-      '.html': 'text/html; charset=utf-8',
-      '.js': 'text/javascript; charset=utf-8',
-      '.css': 'text/css; charset=utf-8',
-      '.json': 'application/json; charset=utf-8',
-      '.txt': 'text/plain; charset=utf-8',
-    }
-    const root = path.resolve(APP_DIR)
-    const server = http.createServer((req, res) => {
-      let urlPath = decodeURIComponent((req.url || '/').split('?')[0].split('#')[0])
-      if (urlPath === '/' || urlPath === '') urlPath = '/' + APP_FILE
-      const file = path.resolve(path.join(root, urlPath))
-      if (file.indexOf(root) !== 0) { res.writeHead(403); res.end('forbidden'); return }
-      fs.readFile(file, (err, data) => {
-        if (err) { res.writeHead(404); res.end('not found'); return }
-        res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' })
-        res.end(data)
-      })
-    })
-    const tryPort = (idx) => {
-      if (idx >= PORTS.length) { this.setState({ msg: '端口被占满了，请用「外置浏览器打开」' }); return }
-      const p = PORTS[idx]
-      server.once('error', () => tryPort(idx + 1))
-      server.listen(p, '127.0.0.1', () => {
-        this.server = server
-        this.port = p
-        this.setState({
-          url: 'http://127.0.0.1:' + p + '/' + APP_FILE,
-          msg: '本地服务已启动：' + p,
-        })
-      })
-    }
-    tryPort(0)
-  }
-
-  /** 把 poi 数据整理成网页版要的格式 */
-  buildPayload() {
+  /** poi state → 引擎输入 */
+  buildInput () {
     const props = this.props
     const ships = props.ships || {}
     const equips = props.equips || {}
@@ -137,14 +89,10 @@ class SupportView extends React.Component {
     const exclude = this.state.excludeFleets
 
     const fleetOf = {}
-    fleets.forEach((f, i) => {
-      (f.api_ship || []).forEach((sid) => { if (sid > 0) fleetOf[sid] = i + 1 })
-    })
+    fleets.forEach((f, i) => { (f.api_ship || []).forEach((sid) => { if (sid > 0) fleetOf[sid] = i + 1 }) })
 
     const busyShips = {}
-    Object.keys(fleetOf).forEach((sid) => {
-      if (exclude.indexOf(fleetOf[sid]) >= 0) busyShips[sid] = true
-    })
+    Object.keys(fleetOf).forEach((sid) => { if (exclude.indexOf(fleetOf[sid]) >= 0) busyShips[sid] = true })
     const busyItems = {}
     Object.keys(busyShips).forEach((sid) => {
       const s = ships[sid]
@@ -153,7 +101,7 @@ class SupportView extends React.Component {
       if (s.api_slot_ex > 0) busyItems[s.api_slot_ex] = true
     })
 
-    const outShips = Object.keys(ships).map((key) => {
+    const fleet = Object.keys(ships).map((key) => {
       const s = ships[key]
       if (!s) return null
       return {
@@ -166,93 +114,204 @@ class SupportView extends React.Component {
       }
     }).filter(Boolean)
 
-    const outItems = Object.keys(equips).map((key) => {
+    const items = Object.keys(equips).map((key) => {
       if (busyItems[key]) return null
       const e = equips[key]
       if (!e) return null
       return { id: e.api_slotitem_id, lv: e.api_level || 0 }
     }).filter(Boolean)
 
-    return {
-      v: 1,
-      hq: props.hq,
-      ships: outShips,
-      items: outItems,
-      opt: { excludeFleets: exclude, shinyOnly: this.state.shinyOnly },
-    }
+    return { fleet, items }
   }
 
-  push = () => {
-    const frame = this.iframe
-    if (!frame || !frame.contentWindow) return
-    const payload = this.buildPayload()
-    frame.contentWindow.postMessage({ type: 'kc-import', payload }, '*')
-    this.setState({ msg: '已推送：' + payload.ships.length + ' 艘舰娘 / ' + payload.items.length + ' 件可用装备' })
+  run = () => {
+    if (!ENGINE) return
+    const st = this.state
+    this.setState({ busy: true, msg: '计算中…（几秒）' })
+    setTimeout(() => {
+      try {
+        const { fleet, items } = this.buildInput()
+        if (!fleet.length || !items.length) {
+          this.setState({ busy: false, msg: 'poi 里还没有舰娘/装备数据（先打开游戏）' })
+          return
+        }
+        const base = {
+          eng: parseFloat(st.eng) || 1,
+          form: parseFloat(st.form) || 1,
+          targetAtk: parseInt(st.targetAtk, 10) || 171,
+          metric: st.metric,
+          goal: st.goal,
+          size: 6,
+          minLv: parseInt(st.minLv, 10) || 1,
+          minSpeed: 0,
+          fleet,
+          exShip: {},
+          exGear: {},
+          timeBudgetMs: 6000,
+          shinyOnly: st.shinyOnly,
+        }
+        const enemyOf = (id) => (id ? ENGINE.enemyById(+id) : null)
+
+        if (st.dual) {
+          const params = {
+            prio: st.prio,
+            invList: items,
+            night: Object.assign({}, base, { enemy: enemyOf(st.enemyNight), invList: items }),
+            boss: Object.assign({}, base, { enemy: enemyOf(st.enemyBoss), invList: items }),
+          }
+          const res = ENGINE.buildDual(params)
+          if (res.error) this.setState({ busy: false, msg: res.error })
+          else this.setState({ busy: false, msg: '完成', result: { dual: true, night: res.night, boss: res.boss } })
+        } else {
+          const res = ENGINE.buildFleet(Object.assign({}, base, {
+            enemy: enemyOf(st.enemyBoss),
+            invList: items,
+            template: st.template === 'free' ? null : st.template,
+            templateSlots: st.template === 'free' ? null : (ENGINE.templates[st.template] || {}).slots,
+          }))
+          if (res.error) this.setState({ busy: false, msg: res.error })
+          else this.setState({ busy: false, msg: '完成', result: { dual: false, single: res } })
+        }
+      } catch (e) {
+        this.setState({ busy: false, msg: '计算失败：' + e.message })
+      }
+    }, 30)
   }
 
-  reloadFrame = () => {
-    if (!this.state.url) return
-    this.setState({ url: this.state.url.split('?')[0] + '?t=' + Date.now() })
+  renderTable (res) {
+    if (!res || !res.rows) return null
+    const rows = res.rows
+    const v = res.verdict
+    const killSum = rows.reduce((a, r) => a + (r.ev.kill || 0), 0)
+    const survive = rows.reduce((a, r) => a * (1 - Math.min(1, Math.max(0, (r.ev.kill || 0) / 100))), 1)
+
+    return h('div', null,
+      h('div', { style: { fontSize: 12, margin: '4px 0' } },
+        v && v.ok ? h('span', { style: S.ok }, '✓ 炮击支援成立') : h('span', { style: S.bad }, '✗ ' + (v ? v.why.join('；') : '')),
+        h('span', { style: S.dim }, '　' + (v ? ENGINE.compText(v.c) : '')),
+        h('span', { style: S.dim }, '　期望击沉 ' + (killSum / 100).toFixed(2) + '　目标击沉率 ' + ((1 - survive) * 100).toFixed(1) + '%'),
+        h('span', { style: S.dim }, '　资源 ' + res.fuel + ' / ' + res.ammo + '　费效比 ' + (res.total / Math.max(1, res.cost)).toFixed(4)),
+      ),
+      h('table', { style: S.tbl },
+        h('thead', null, h('tr', null,
+          ['舰', '攻击', '命中', '暴击', '击沉', '大破', '中破', '燃料', '弹药', '配装'].map((t) => h('th', { key: t, style: S.th }, t)),
+        )),
+        h('tbody', null, rows.map((r, i) => h('tr', { key: i },
+          h('td', { style: S.td }, r.ship[1] + ' Lv' + ((r.inst && r.inst.lv) || 99)),
+          h('td', { style: S.td }, r.plan.attack),
+          h('td', { style: S.td }, r.ev.hitRate.toFixed(1) + '%'),
+          h('td', { style: S.td }, r.ev.critRate + '%'),
+          h('td', { style: S.td }, r.ev.kill ? r.ev.kill.toFixed(1) + '%' : '—'),
+          h('td', { style: S.td }, r.ev.heavy ? r.ev.heavy.toFixed(1) + '%' : '—'),
+          h('td', { style: S.td }, r.ev.medium ? r.ev.medium.toFixed(1) + '%' : '—'),
+          h('td', { style: S.td }, r.fuel),
+          h('td', { style: S.td }, r.ammo),
+          h('td', { style: S.td }, r.plan.slots.filter((sl) => sl.id).map((sl) => {
+            const g = ENGINE.gearById(sl.id)
+            return (sl.slot === '補強' ? '[补]' : '') + (g ? g[1] : '#' + sl.id) + (sl.star ? '★' + sl.star : '')
+          }).join(' / ')),
+        ))),
+      ),
+    )
   }
 
-  toggleFleet = (n) => {
-    const cur = this.state.excludeFleets.slice()
-    const i = cur.indexOf(n)
-    if (i >= 0) cur.splice(i, 1)
-    else cur.push(n)
-    cur.sort()
-    this.setState({ excludeFleets: cur })
-    saveJSON('kc_poi_exclude_fleets', cur)
-    setTimeout(this.push, 50)
+  renderEnemySelect (value, onChange, label) {
+    return h('div', { style: S.field },
+      h('label', { style: S.lab }, label),
+      h('select', { style: Object.assign({ maxWidth: 220 }, S.sel), value, onChange: (e) => onChange(e.target.value) },
+        h('option', { value: '' }, '（不选，按攻击力）'),
+        ENEMY_LIST.map((e) => h('option', { key: e[0], value: String(e[0]) }, e[1] + '（HP' + e[3] + ' 甲' + e[4] + '）')),
+      ),
+    )
   }
 
-  toggleShiny = () => {
-    const v = !this.state.shinyOnly
-    this.setState({ shinyOnly: v })
-    saveJSON('kc_poi_shiny_only', v)
-    setTimeout(this.push, 50)
-  }
-
-  render() {
-    const props = this.props
-    const nShips = Object.keys(props.ships || {}).length
-    const nEquips = Object.keys(props.equips || {}).length
+  render () {
+    const st = this.state
+    const res = st.result
+    const nShips = Object.keys(this.props.ships || {}).length
+    const nEquips = Object.keys(this.props.equips || {}).length
 
     return h('div', { style: S.wrap },
-      h('div', { style: S.bar },
-        h('span', { style: { fontSize: 13.5, fontWeight: 600 } }, '支援编成'),
-        h('span', { style: S.dim }, '母港 ' + nShips + ' 艘 / ' + nEquips + ' 件 / HQ ' + (props.hq || '?')),
-        h('span', { style: { width: 8 } }),
+      h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' } },
+        h('span', { style: { fontSize: 14, fontWeight: 600 } }, '支援编成'),
+        h('span', { style: S.dim }, '母港 ' + nShips + ' 舰 / ' + nEquips + ' 装备 · HQ ' + (this.props.hq || '?')),
+        h('span', { style: { flex: 1 } }),
+        h('label', { style: S.chk },
+          h('input', { type: 'checkbox', style: S.cb, checked: st.dual, onChange: (e) => this.set('dual', e.target.checked, 'kc_sup_dual') }),
+          '双支援',
+        ),
+      ),
 
+      h('div', { style: S.row },
         h('span', { style: S.dim }, '排除：'),
-        [1, 2, 3, 4].map((n) => h('label', { key: 'f' + n, style: S.label },
-          h('input', {
-            type: 'checkbox',
-            style: S.cb,
-            checked: this.state.excludeFleets.indexOf(n) >= 0,
-            onChange: () => this.toggleFleet(n),
-          }),
+        [1, 2, 3, 4].map((n) => h('label', { key: n, style: S.chk },
+          h('input', { type: 'checkbox', style: S.cb, checked: st.excludeFleets.indexOf(n) >= 0, onChange: () => this.toggleList('excludeFleets', n) }),
           '第' + n,
         )),
-
-        h('label', { style: S.label },
-          h('input', { type: 'checkbox', style: S.cb, checked: this.state.shinyOnly, onChange: this.toggleShiny }),
+        h('label', { style: S.chk },
+          h('input', { type: 'checkbox', style: S.cb, checked: st.shinyOnly, onChange: (e) => this.set('shinyOnly', e.target.checked, 'kc_sup_shiny') }),
           '只用闪',
         ),
-
-        h('span', { style: { flex: 1 } }),
-        h('button', { style: S.btn, onClick: this.push }, '获取数据'),
-        h('button', { style: S.btn, onClick: this.reloadFrame }, '刷新页面'),
+        st.dual
+          ? h('span', { style: { display: 'flex', gap: 10, alignItems: 'center' } },
+              h('span', { style: S.dim }, '装备优先：'),
+              h('label', { style: S.chk },
+                h('input', { type: 'radio', style: S.cb, checked: st.prio === 'boss', onChange: () => this.set('prio', 'boss', 'kc_sup_prio') }), '决战'),
+              h('label', { style: S.chk },
+                h('input', { type: 'radio', style: S.cb, checked: st.prio === 'night', onChange: () => this.set('prio', 'night', 'kc_sup_prio') }), '道中'),
+            )
+          : null,
       ),
-      h('div', { style: S.ok }, this.state.msg),
-      this.state.url
-        ? h('iframe', {
-            ref: (el) => { this.iframe = el },
-            src: this.state.url,
-            style: S.frame,
-            title: 'support',
-          })
-        : h('div', { style: S.dim }, '本地服务启动中…'),
+
+      h('div', { style: S.row },
+        h('div', { style: S.field }, h('label', { style: S.lab }, '航向'),
+          h('select', { style: S.sel, value: st.eng, onChange: (e) => this.set('eng', e.target.value) },
+            h('option', { value: '1.2' }, 'T字有利'), h('option', { value: '1' }, '同航'),
+            h('option', { value: '0.8' }, '反航'), h('option', { value: '0.6' }, 'T字不利'))),
+        h('div', { style: S.field }, h('label', { style: S.lab }, '阵形'),
+          h('select', { style: S.sel, value: st.form, onChange: (e) => this.set('form', e.target.value) },
+            h('option', { value: '1' }, '单纵/联合'), h('option', { value: '0.8' }, '复纵'),
+            h('option', { value: '0.7' }, '轮形'), h('option', { value: '0.6' }, '梯形'), h('option', { value: '0.5' }, '警戒'))),
+        h('div', { style: S.field }, h('label', { style: S.lab }, '战术目标'),
+          h('select', { style: S.sel, value: st.goal, onChange: (e) => this.set('goal', e.target.value, 'kc_sup_goal') },
+            h('option', { value: 'kill' }, '击沉'), h('option', { value: 'heavy' }, '大破'), h('option', { value: 'medium' }, '中破'))),
+        h('div', { style: S.field }, h('label', { style: S.lab }, '优化'),
+          h('select', { style: S.sel, value: st.metric, onChange: (e) => this.set('metric', e.target.value, 'kc_sup_metric') },
+            h('option', { value: 'ratio' }, '费效比'), h('option', { value: 'kill' }, '收益最大'))),
+        h('div', { style: S.field }, h('label', { style: S.lab }, '编成'),
+          h('select', { style: S.sel, value: st.template, onChange: (e) => this.set('template', e.target.value, 'kc_sup_template') },
+            Object.keys(ENGINE ? ENGINE.templates : { free: {} }).map((k) => h('option', { key: k, value: k }, ENGINE ? ENGINE.templates[k].name : k)))),
+        h('div', { style: S.field }, h('label', { style: S.lab }, '最低等级'),
+          h('input', { type: 'number', style: S.inp, value: st.minLv, onChange: (e) => this.set('minLv', e.target.value) })),
+        h('div', { style: S.field }, h('label', { style: S.lab }, '目标攻击力'),
+          h('input', { type: 'number', style: S.inp, value: st.targetAtk, onChange: (e) => this.set('targetAtk', e.target.value) })),
+      ),
+
+      h('div', { style: S.row },
+        st.dual
+          ? h('div', { style: { display: 'flex', gap: 14 } },
+              this.renderEnemySelect(st.enemyNight, (v) => this.set('enemyNight', v), '道中目标'),
+              this.renderEnemySelect(st.enemyBoss, (v) => this.set('enemyBoss', v), '决战目标'))
+          : this.renderEnemySelect(st.enemyBoss, (v) => this.set('enemyBoss', v), '目标'),
+        h('span', { style: { flex: 1 } }),
+        h('button', { style: st.busy ? Object.assign({}, S.btnPri, { opacity: 0.5 }) : S.btnPri, disabled: st.busy, onClick: this.run }, st.busy ? '计算中…' : '开始编成'),
+      ),
+
+      h('div', { style: Object.assign({}, S.dim, { margin: '4px 0' }) }, st.msg),
+      st.msg && st.msg.indexOf('✓') >= 0 ? null : null,
+
+      res && res.dual
+        ? h('div', null,
+            h('h3', { style: S.h3 }, '道中支援' + (st.prio === 'night' ? '（优先分配装备）' : '')),
+            this.renderTable(res.night),
+            h('h3', { style: S.h3 }, '决战支援' + (st.prio === 'boss' ? '（优先分配装备）' : '')),
+            this.renderTable(res.boss),
+          )
+        : res && res.single ? this.renderTable(res.single) : null,
+
+      h('div', { style: Object.assign({}, S.dim, { marginTop: 10, lineHeight: 1.8 }) },
+        '数值取 Lv99 满值；命中按正常疲劳（闪会更高）；支援发动率不计；敌方阵形未建模（回避按 ×1.0、无警戒阵 debuff）。',
+      ),
     )
   }
 }
@@ -264,4 +323,4 @@ export const reactClass = connect((state) => ({
   ships: state.info.ships,
   equips: state.info.equips,
   fleets: state.info.fleets,
-}))(SupportView)
+}))(Panel)
