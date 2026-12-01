@@ -832,7 +832,7 @@ class Panel extends React.Component {
         map[k].rows.push(r)
       })
       // 驱逐永远显示（编成硬性要求 2 艘）；其余舰种按「有没有实际击沉能力」决定
-      var ALWAYS = ['駆逐艦', '轻巡 · 雷巡']
+      var ALWAYS = ['駆逐艦']     // 只有驱逐常驻（编成硬性要 2 艘），其余按目标动态
       var SHOW_KILL = 10      // 最佳舰击沉率低于 10% 就不显示
       var hasTarget = !!st.enemyBoss
       groups = Object.keys(map).map((k) => map[k]).filter(function (g) {
