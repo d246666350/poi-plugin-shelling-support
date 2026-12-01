@@ -822,8 +822,15 @@ class Panel extends React.Component {
         if (!map[k]) map[k] = { name: k, stype: r.stype, rows: [] }
         map[k].rows.push(r)
       })
-      var KEEP = ['战舰 · 航战', '重巡 · 航巡', '空母 · 轻母', '駆逐艦']
-      groups = Object.keys(map).map((k) => map[k]).filter(function (g) { return KEEP.indexOf(g.name) >= 0 })
+      // 驱逐永远显示（编成硬性要求 2 艘）；其余舰种按「有没有实际击沉能力」决定
+      var ALWAYS = ['駆逐艦']
+      var SHOW_KILL = 10      // 最佳舰击沉率低于 10% 就不显示
+      var hasTarget = !!st.enemyBoss
+      groups = Object.keys(map).map((k) => map[k]).filter(function (g) {
+        if (ALWAYS.indexOf(g.name) >= 0) return true
+        if (!hasTarget) return true          // 没选目标时按攻击力排，都显示
+        return (g.rows[0].kill || 0) >= SHOW_KILL
+      })
       groups.forEach((g) => g.rows.sort((a, b) => (st.metric === 'kill' ? b.value - a.value : b.ratio - a.ratio)))
       const ORDER = ['战舰 · 航战', '重巡 · 航巡', '空母 · 轻母']
       groups.sort((a, b) => {
@@ -905,8 +912,8 @@ class Panel extends React.Component {
           ))
         : h('div', { style: S.dim }, '点「刷新排行」算出各舰种的支援价值与推荐配装。'),
       h('div', { style: Object.assign({}, S.dim, { marginTop: 8, lineHeight: 1.8 }) },
-        '只列四个有用的舰种：战舰·航战 / 重巡·航巡 / 空母·轻母 / 驱逐。',
-        '轻巡、海防、潜水等火力打不穿重甲，支援里只起凑数作用，不列。',
+        '驱逐固定显示（编成要 2 艘）；其余舰种按目标动态显示——',
+        '该舰种最佳舰击沉率 < 10% 就不列（例如轻巡打重甲时）。',
         '每个舰种最多列前 ' + PER_GROUP + ' 艘，「推荐配装」是该舰在本页参数下的最优方案。'),
     )
   }
