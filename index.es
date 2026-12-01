@@ -832,12 +832,16 @@ class Panel extends React.Component {
         map[k].rows.push(r)
       })
       // 驱逐永远显示（编成硬性要求 2 艘）；其余舰种按「有没有实际击沉能力」决定
-      var ALWAYS = ['駆逐艦']     // 只有驱逐常驻（编成硬性要 2 艘）
+      // 只保留这五种：辅助舰（水母/扬陆/潜水/海防/补给/其他）不参与支援计算
+      var ALLOW = ['战舰 · 航战', '重巡 · 航巡', '空母 · 轻母', '轻巡 · 雷巡', '駆逐艦']
+      var ALWAYS = ['駆逐艦']     // 驱逐常驻（编成硬性要 2 艘）
       var SHOW_KILL = 10          // 其它舰种：最佳舰击沉率低于 10% 就不显示
       var CL_MIN_ATTACK = 120     // 轻巡只留攻击 >=120 的（再低打不穿重甲）
       var hasTarget = !!st.enemyBoss
 
-      groups = Object.keys(map).map((k) => map[k]).map(function (g) {
+      groups = Object.keys(map).map((k) => map[k])
+        .filter(function (g) { return ALLOW.indexOf(g.name) >= 0 })
+        .map(function (g) {
         // 轻巡不做整组隐藏，只挑「有计算价值」的那几艘
         if (g.name === '轻巡 · 雷巡') {
           var keep = g.rows.filter(function (r) { return r.attack >= CL_MIN_ATTACK })
