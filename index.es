@@ -242,6 +242,11 @@ class Panel extends React.Component {
     )
   }
 
+  hasTarget () {
+    const st = this.state
+    return st.dual ? !!(st.enemyNight || st.enemyBoss) : !!st.enemyBoss
+  }
+
   /** 当前排除设置下的可用数量 */
   availText () {
     try {
@@ -312,7 +317,8 @@ class Panel extends React.Component {
             h('option', { value: 'kill' }, '击沉'), h('option', { value: 'heavy' }, '大破'), h('option', { value: 'medium' }, '中破'))),
         h('div', { style: S.field }, h('label', { style: S.lab }, '优化'),
           h('select', { style: S.sel, value: st.metric, onChange: (e) => this.set('metric', e.target.value, 'kc_sup_metric') },
-            h('option', { value: 'ratio' }, '费效比'), h('option', { value: 'kill' }, '收益最大'))),
+            h('option', { value: 'ratio' }, this.hasTarget() ? '费效比（收益/资源）' : '费效比（按攻击力）'),
+            h('option', { value: 'kill' }, this.hasTarget() ? '收益最大' : '攻击力最大'))),
         h('div', { style: S.field }, h('label', { style: S.lab }, '编成'),
           h('select', { style: S.sel, value: st.template, onChange: (e) => this.set('template', e.target.value, 'kc_sup_template') },
             Object.keys(ENGINE ? ENGINE.templates : { free: {} }).map((k) => h('option', { key: k, value: k }, ENGINE ? ENGINE.templates[k].name : k)))),
@@ -333,6 +339,11 @@ class Panel extends React.Component {
       ),
 
       h('div', { style: Object.assign({}, S.dim, { margin: '4px 0' }) }, st.msg),
+      st.result ? h('div', { style: { fontSize: 11.5, color: '#a0aec0' } },
+        this.hasTarget()
+          ? '口径：按目标算' + ({ kill: '击沉', heavy: '大破', medium: '中破' }[st.goal] || '击沉') + '概率，' + (st.metric === 'ratio' ? '优化 收益÷资源' : '优化 收益最大')
+          : '口径：未选目标 → 收益按「有效攻击力」算，' + (st.metric === 'ratio' ? '优化 攻击力÷资源' : '优化 攻击力最大'),
+      ) : null,
       st.msg && st.msg.indexOf('✓') >= 0 ? null : null,
 
       res && res.dual
