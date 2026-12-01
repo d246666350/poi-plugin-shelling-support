@@ -247,6 +247,56 @@ class Panel extends React.Component {
     return st.dual ? !!(st.enemyNight || st.enemyBoss) : !!st.enemyBoss
   }
 
+  /** 导出成 noro6 / jervis 认的 predeck JSON（fleet-export 插件同款格式） */
+  buildPredeck () {
+    const res = this.state.result
+    if (!res) return null
+    const out = { version: 4, hqlv: this.props.hq || 0 }
+    const put = (key, fleet) => {
+      if (!fleet || !fleet.rows) return
+      const f = {}
+      fleet.rows.forEach((r, i) => {
+        const items = {}
+        let n = 0
+        r.plan.slots.forEach((sl) => {
+          if (!sl.id) return
+          if (sl.slot === '補強') { items.ix = { id: sl.id, rf: sl.star || 0 }; return }
+          n += 1
+          items['i' + n] = { id: sl.id, rf: sl.star || 0 }
+        })
+        f['s' + (i + 1)] = { id: r.ship[0], lv: (r.inst && r.inst.lv) || 99, luck: (r.inst && r.inst.luck) || r.ship[17] || 0, items }
+      })
+      out[key] = f
+    }
+    put('f1', res.dual ? res.night : res.single)
+    if (res.dual) put('f2', res.boss)
+    return JSON.stringify(out)
+  }
+
+  copyText (text, label) {
+    try {
+      const el = document.createElement('textarea')
+      el.value = text
+      document.body.appendChild(el)
+      el.select()
+      document.execCommand('copy')
+      document.body.removeChild(el)
+      this.setState({ msg: label + ' 已复制（' + text.length + ' 字符），粘贴到浏览器地址栏' })
+    } catch (e) {
+      this.setState({ msg: '复制失败：' + e.message })
+    }
+  }
+
+  exportPredeck = (target) => {
+    const json = this.buildPredeck()
+    if (!json) return
+    const q = encodeURIComponent(json)
+    const url = target === 'jervis'
+      ? 'https://jervis.vercel.app/zh-CN/?predeck=' + q
+      : 'https://noro6.github.io/kc-web/?predeck=' + q
+    this.copyText(url, target === 'jervis' ? 'jervis 链接' : 'noro6 链接')
+  }
+
   /** 当前排除设置下的可用数量 */
   availText () {
     try {
@@ -339,6 +389,12 @@ class Panel extends React.Component {
       ),
 
       h('div', { style: Object.assign({}, S.dim, { margin: '4px 0' }) }, st.msg),
+      st.result ? h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0' } },
+        h('span', { style: { fontSize: 11.5, color: '#a0aec0' } }, '导出：'),
+        h('button', { style: S.btn, onClick: () => this.exportPredeck('noro6') }, 'noro6 链接'),
+        h('button', { style: S.btn, onClick: () => this.exportPredeck('jervis') }, 'jervis 链接'),
+        h('button', { style: S.btn, onClick: () => this.copyText(this.buildPredeck(), 'predeck JSON') }, '原始 JSON'),
+      ) : null,
       st.result ? h('div', { style: { fontSize: 11.5, color: '#a0aec0' } },
         this.hasTarget()
           ? '口径：按目标算' + ({ kill: '击沉', heavy: '大破', medium: '中破' }[st.goal] || '击沉') + '概率，' + (st.metric === 'ratio' ? '优化 收益÷资源' : '优化 收益最大')

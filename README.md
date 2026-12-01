@@ -17,6 +17,16 @@
 - **只用闪**：只考虑 cond ≥ 50 的舰娘
 - **暴击**：暴击率 = ⌊√命中值⌋ + 1，暴击伤害 = 攻击力 × 1.5，击沉/大破/中破概率按暴击与普通命中加权
 
+## 导出
+
+算完可以导出成 **predeck** JSON（`poi-plugin-fleet-export` 同款格式），三种出口：
+
+- **noro6 链接** → `https://noro6.github.io/kc-web/?predeck=...`
+- **jervis 链接** → `https://jervis.vercel.app/zh-CN/?predeck=...`
+- **原始 JSON** → 别的工具自己拼
+
+道中支援写成 `f1`、决战支援写成 `f2`，每艘 `{id, lv, luck, items:{i1:{id,rf}, ix:{...}}}`。
+
 ## 安装
 
 poi 里「设置 → 插件」输入 `poi-plugin-shelling-support` 回车，或手动放进
