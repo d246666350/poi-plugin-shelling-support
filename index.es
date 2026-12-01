@@ -1153,46 +1153,73 @@ class Panel extends React.Component {
   }
 
   /** 下载 bundle 覆盖到 lib/data-override.js */
+  /** 取一个 URL（返回 Buffer），带状态码检查与一次重试 */
+  fetchUrl (url, cb) {
+    let https
+    try { https = require('https') } catch (e) { cb(new Error('没有 https 模块')); return }
+    const attempt = (tries, lastErr) => {
+      const req = https.get(url + (url.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now(), {
+        headers: { 'User-Agent': 'poi-plugin-shelling-support' },
+        timeout: 15000,
+      }, (res) => {
+        if (res.statusCode !== 200) {
+          res.resume()
+          return tries > 1 ? setTimeout(() => attempt(tries - 1, new Error('HTTP ' + res.statusCode)), 800) : cb(new Error('HTTP ' + res.statusCode))
+        }
+        const chunks = []
+        res.on('data', (d) => chunks.push(d))
+        res.on('end', () => cb(null, Buffer.concat(chunks)))
+      })
+      req.on('error', (e) => {
+        if (tries > 1) setTimeout(() => attempt(tries - 1, e), 800)
+        else cb(lastErr || e)
+      })
+      req.on('timeout', () => { try { req.destroy() } catch (e) {} })
+    }
+    attempt(2)
+  }
+
+  /** 下载数据包 + 清单。清单先拉，避免「数据写了但版本号不知道」 */
   downloadData = () => {
-    this.setState({ dataCheck: { busy: true, text: '下载中…' } })
-    const url = 'https://raw.githubusercontent.com/d246666350/poi-plugin-shelling-support/main/data/data-bundle.js'
-    let https, fs
-    try { https = require('https'); fs = require('fs') } catch (e) { this.setState({ dataCheck: { text: '环境不支持写入' } }); return }
+    this.setState({ dataCheck: { busy: true, text: '拉取清单…' } })
+    const BASE = 'https://raw.githubusercontent.com/d246666350/poi-plugin-shelling-support/main/data/'
+    let fs, path
+    try { fs = require('fs'); path = require('path') } catch (e) { this.setState({ dataCheck: { text: '环境不支持写入' } }); return }
     const target = this.overridePath()
     if (!target) { this.setState({ dataCheck: { text: '找不到插件目录' } }); return }
-    const req = https.get(url + '?t=' + Date.now(), { headers: { 'User-Agent': 'poi-plugin' } }, (res) => {
-      if (res.statusCode !== 200) { this.setState({ dataCheck: { text: '下载失败：HTTP ' + res.statusCode } }); return }
-      const chunks = []
-      res.on('data', (d) => chunks.push(d))
-      res.on('end', () => {
+    const manifestPath = target.replace(/data-override\.js$/, 'data-override.json')
+
+    this.fetchUrl(BASE + 'manifest.json', (err, mbuf) => {
+      if (err) {
+        this.setState({ dataCheck: { text: '清单拉取失败（' + err.message + '），网络问题，稍后重试' } })
+        return
+      }
+      let m = null
+      try { m = JSON.parse(mbuf.toString('utf8')) } catch (e) { m = null }
+      if (!m || !m.counts) {
+        this.setState({ dataCheck: { text: '清单格式不对（可能没发布成功）' } })
+        return
+      }
+      this.setState({ dataCheck: { busy: true, text: '下载数据包（' + (m.dataVersion || '') + '）…' } })
+
+      this.fetchUrl(BASE + 'data-bundle.js', (err2, buf) => {
+        if (err2) { this.setState({ dataCheck: { text: '数据包下载失败（' + err2.message + '）' } }); return }
+        if (!buf || buf.length < 10000) { this.setState({ dataCheck: { text: '数据包太小（' + Math.round((buf ? buf.length : 0) / 1024) + ' KB），没有写入' } }); return }
+        const text = buf.toString('utf8')
+        if (text.indexOf('KC_SHIPS') < 0) { this.setState({ dataCheck: { text: '数据包内容不对，没有写入' } }); return }
         try {
-          const buf = Buffer.concat(chunks)
-          if (buf.length < 10000) throw new Error('文件太小，可能不是数据包')
+          fs.mkdirSync(path.dirname(target), { recursive: true })
           fs.writeFileSync(target, buf)
-          // 顺带存一份 manifest，数据页据此显示版本
-          try {
-            const mUrl = 'https://raw.githubusercontent.com/d246666350/poi-plugin-shelling-support/main/data/manifest.json'
-            https.get(mUrl + '?t=' + Date.now(), { headers: { 'User-Agent': 'poi-plugin' } }, (mr) => {
-              let mb = ''
-              mr.on('data', (d) => { mb += d })
-              mr.on('end', () => {
-                try { fs.writeFileSync(target.replace(/data-override\.js$/, 'data-override.json'), mb) } catch (e) {}
-                this.setState({
-                  dataInfo: this.builtinInfo(),
-                  dataCheck: { text: '已写入 ' + Math.round(buf.length / 1024) + ' KB，重启 poi 生效' },
-                })
-              })
-            }).on('error', () => {
-              this.setState({ dataInfo: this.builtinInfo(), dataCheck: { text: '数据已写入，但清单没存下来' } })
-            })
-          } catch (e) {
-            this.setState({ dataInfo: this.builtinInfo(), dataCheck: { text: '已写入，重启 poi 生效' } })
-          }
-        } catch (e) { this.setState({ dataCheck: { text: '写入失败：' + e.message } }) }
+          fs.writeFileSync(manifestPath, JSON.stringify(m, null, 2))
+          this.setState({
+            dataInfo: this.builtinInfo(),
+            dataCheck: { text: '已更新到 ' + (m.dataVersion || '') + '（' + Math.round(buf.length / 1024) + ' KB），重启 poi 生效' },
+          })
+        } catch (e) {
+          this.setState({ dataCheck: { text: '写入失败：' + e.message } })
+        }
       })
     })
-    req.on('error', (e) => this.setState({ dataCheck: { text: '网络错误：' + e.message } }))
-    req.setTimeout(30000, () => { try { req.destroy() } catch (e) {} })
   }
 
   removeOverride = () => {
