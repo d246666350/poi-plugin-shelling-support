@@ -65,6 +65,32 @@ function save (k, v) { try { window.localStorage.setItem(k, JSON.stringify(v)) }
 const ENEMY_LIST = ENGINE ? ENGINE.enemyList.filter((e) => e[2] !== 13 && e[1].indexOf('小鬼') < 0 && e[3] + 0.7 * e[4] <= 183) : []
 const GOAL_NAME = { kill: '击沉', heavy: '大破', medium: '中破' }
 
+/* 舰种分组（api_stype） */
+const SHIP_GROUP = {
+  11: '空母', 18: '空母', 7: '轻母',
+  8: '战舰', 9: '战舰', 10: '航战',
+  5: '重巡', 6: '航巡',
+  3: '轻巡', 4: '轻巡', 21: '轻巡', 22: '轻巡',
+  2: '驱逐', 1: '海防', 13: '潜水', 14: '潜水',
+  16: '水母', 17: '扬陆',
+}
+const SHIP_TABS = [['all', '全部'], ['空母', '空母'], ['轻母', '轻母'], ['战舰', '战舰'], ['航战', '航战'],
+  ['重巡', '重巡'], ['航巡', '航巡'], ['轻巡', '轻巡'], ['驱逐', '驱逐'], ['海防', '海防'],
+  ['潜水', '潜水'], ['水母', '水母'], ['扬陆', '扬陆'], ['其他', '其他']]
+
+/* 装备分组（api_type 2） */
+function GEAR_GROUP (t) {
+  if ([1, 2, 3].indexOf(t) >= 0) return '主炮'
+  if (t === 4) return '副炮'
+  if (t === 5) return '鱼雷'
+  if ([6, 7, 8, 21, 22, 25, 26, 33].indexOf(t) >= 0) return '舰载机'
+  if ([9, 10].indexOf(t) >= 0) return '电探'
+  if ([15, 16, 14, 11, 12].indexOf(t) >= 0) return '副炮'
+  return '其他'
+}
+const GEAR_TABS = [['all', '全部'], ['主炮', '主炮'], ['副炮', '副炮'], ['鱼雷', '鱼雷'],
+  ['舰载机', '舰载机'], ['电探', '电探'], ['其他', '其他']]
+
 class Panel extends React.Component {
   constructor (props) {
     super(props)
@@ -86,7 +112,9 @@ class Panel extends React.Component {
       enemyBoss: '',
       exShip: {},
       exGear: {},
-      showExclude: false,
+      picker: null,        // null | 'ship' | 'gear'
+      pickerTab: 'all',
+      pickerQ: '',
       busy: false,
       msg: '',
       result: null,
@@ -395,41 +423,163 @@ class Panel extends React.Component {
     )
   }
 
+  /** 主题色（跟 poi 的深/浅主题走） */
+  theme () {
+    try {
+      const cs = getComputedStyle(document.body)
+      const bg = cs.backgroundColor
+      const fg = cs.color
+      if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') return { bg, fg }
+    } catch (e) {}
+    return { bg: '#21252b', fg: '#e6e6e6' }
+  }
+
+  toggleEx (which, id) {
+    const m = Object.assign({}, this.state[which])
+    if (m[id]) delete m[id]; else m[id] = 1
+    this.setState({ [which]: m })
+  }
+
   renderExclude () {
     const st = this.state
-    if (!st.showExclude) return null
-    const { fleet, items } = this.buildInput()
-    const shipment = {}
-    fleet.forEach((f) => { const s = ENGINE.shipById(f.id); if (s) shipment[s[0]] = s })
-    const gearIds = {}
-    items.forEach((it) => { if (!gearIds[it.id]) gearIds[it.id] = 0; gearIds[it.id] += 1 })
-    const shipList = Object.keys(shipment).map((k) => shipment[k]).sort((a, b) => a[1].localeCompare(b[1], 'ja'))
-    const gearList = Object.keys(gearIds).sort((a, b) => {
-      const ga = ENGINE.gearById(+a); const gb = ENGINE.gearById(+b)
-      return (ga ? ga[1] : '').localeCompare(gb ? gb[1] : '', 'ja')
+    const shipNames = Object.keys(st.exShip).map((id) => {
+      const s = ENGINE.shipById(+id)
+      return [id, s ? s[1] : '#' + id]
     })
+    const gearNames = Object.keys(st.exGear).map((id) => {
+      const g = ENGINE.gearById(+id)
+      return [id, g ? g[1] : '#' + id]
+    })
+    if (!shipNames.length && !gearNames.length && !st.showExclude) return null
 
-    const pick = (which, list, label, fmt) => h('div', { style: { display: 'flex', flexDirection: 'column', gap: 2 } },
-      h('span', { style: S.lab }, label + '（已排除 ' + Object.keys(st[which]).length + '）'),
-      h('select', {
-        multiple: true, size: 8,
-        style: Object.assign({}, S.sel, { minWidth: 220, height: 132 }),
-        value: Object.keys(st[which]),
-        onChange: (e) => {
-          const sel = {}
-          Array.prototype.forEach.call(e.target.selectedOptions, (o) => { sel[o.value] = 1 })
-          this.setState({ [which]: sel })
-        },
-      }, list.map((x) => h('option', { key: x[0], value: String(x[0]) }, fmt(x)))),
+    const chip = (id, name, which) => h('span', {
+      key: which + id,
+      style: { display: 'inline-flex', alignItems: 'center', gap: 4, padding: '1px 4px 1px 6px', border: '1px solid ' + C.line, borderRadius: 10, fontSize: 11, background: C.surface },
+    },
+      name,
+      h('span', {
+        style: { cursor: 'pointer', opacity: 0.6, padding: '0 2px' },
+        onClick: () => this.toggleEx(which, id),
+        title: '取消排除',
+      }, '×'),
     )
 
-    return h('div', { style: Object.assign({}, S.bar, { alignItems: 'flex-start' }) },
-      pick('exShip', shipList, '排除舰娘', (s) => s[1]),
-      pick('exGear', gearList.map((k) => [+k, gearList.indexOf(k)]), '排除装备', (x) => {
-        const g = ENGINE.gearById(x[0])
-        return (g ? g[1] : '#' + x[0]) + ' ×' + gearIds[x[0]]
-      }),
-      h('span', { style: S.dim }, 'Ctrl 点选 / 拖选'),
+    return h('div', { style: Object.assign({}, S.bar, { alignItems: 'flex-start', gap: 10 }) },
+      h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 0 } },
+        h('div', null,
+          h(Button, { small: true, icon: 'person', onClick: () => this.setState({ picker: 'ship', pickerTab: 'all', pickerQ: '' }) }, '选舰娘'),
+          h('span', { style: { width: 8, display: 'inline-block' } }),
+          h(Button, { small: true, icon: 'shield', onClick: () => this.setState({ picker: 'gear', pickerTab: 'all', pickerQ: '' }) }, '选装备'),
+          shipNames.length + gearNames.length
+            ? h('span', { style: { marginLeft: 10 } },
+                h(Button, { small: true, minimal: true, icon: 'trash', onClick: () => this.setState({ exShip: {}, exGear: {} }) }, '清空'))
+            : null,
+        ),
+        h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 4 } },
+          shipNames.map(([id, name]) => chip(id, name, 'exShip')),
+          gearNames.map(([id, name]) => chip(id, name, 'exGear')),
+        ),
+      ),
+    )
+  }
+
+  /* ── 弹窗选择器（分页签 + 搜索 + 点选） ── */
+  renderPicker () {
+    const st = this.state
+    const mode = st.picker
+    if (!mode) return null
+    const th = this.theme()
+    const isShip = mode === 'ship'
+
+    const { fleet, items } = this.buildInput()
+    let entries = []
+    if (isShip) {
+      const seen = {}
+      fleet.forEach((f) => {
+        const s = ENGINE.shipById(f.id)
+        if (!s || seen[s[0]]) return
+        seen[s[0]] = 1
+        entries.push({ id: s[0], name: s[1], lv: f.lv, type: s[2], group: SHIP_GROUP[s[2]] || '其他' })
+      })
+      entries.sort((a, b) => a.name.localeCompare(b.name, 'ja'))
+    } else {
+      const cnt = {}
+      items.forEach((it) => { cnt[it.id] = (cnt[it.id] || 0) + 1 })
+      Object.keys(cnt).forEach((id) => {
+        const g = ENGINE.gearById(+id)
+        if (!g) return
+        entries.push({ id: +id, name: g[1], count: cnt[id], type: g[2], group: GEAR_GROUP(g[2]) })
+      })
+      entries.sort((a, b) => a.name.localeCompare(b.name, 'ja'))
+    }
+
+    const gq = (st.pickerQ || '').trim().toLowerCase()
+    const tabs = isShip ? SHIP_TABS : GEAR_TABS
+    const list = entries.filter((e) => {
+      if (gq && e.name.toLowerCase().indexOf(gq) < 0 && String(e.id).indexOf(gq) < 0) return false
+      if (st.pickerTab === 'all') return true
+      return e.group === st.pickerTab
+    })
+    const picked = st[isShip ? 'exShip' : 'exGear']
+
+    return h('div', {
+      style: { position: 'fixed', left: 0, top: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.55)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' },
+      onClick: (ev) => { if (ev.target === ev.currentTarget) this.setState({ picker: null }) },
+    },
+      h('div', {
+        style: { width: 'min(980px, 94vw)', height: 'min(640px, 88vh)', background: th.bg, color: th.fg, border: '1px solid ' + C.line, borderRadius: 6, display: 'flex', flexDirection: 'column', boxShadow: '0 12px 40px rgba(0,0,0,.45)' },
+      },
+        /* 头部 */
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderBottom: '1px solid ' + C.line } },
+          h('span', { style: { fontSize: 13.5, fontWeight: 600 } }, isShip ? '排除舰娘' : '排除装备'),
+          h('span', { style: S.dim }, '已选 ' + Object.keys(picked).length),
+          h('span', { style: { flex: 1 } }),
+          h('input', {
+            placeholder: '搜索名称 / id',
+            value: st.pickerQ,
+            onChange: (e) => this.setState({ pickerQ: e.target.value }),
+            style: { width: 220, padding: '4px 8px', fontSize: 12, border: '1px solid ' + C.line, borderRadius: 4, background: C.surface, color: 'inherit' },
+          }),
+          h(Button, { small: true, onClick: () => this.setState({ picker: null }) }, '完成'),
+        ),
+        /* 分类页签 */
+        h('div', { style: { display: 'flex', gap: 2, padding: '6px 12px', flexWrap: 'wrap', borderBottom: '1px solid ' + C.line } },
+          tabs.map(([k, label]) => h('span', {
+            key: k,
+            onClick: () => this.setState({ pickerTab: k }),
+            style: {
+              padding: '3px 10px', fontSize: 12, cursor: 'pointer', borderRadius: 3,
+              background: st.pickerTab === k ? C.surface2 : 'transparent',
+              fontWeight: st.pickerTab === k ? 600 : 400,
+              opacity: st.pickerTab === k ? 1 : 0.75,
+            },
+          }, label))),
+        /* 网格 */
+        h('div', { style: { flex: 1, overflowY: 'auto', padding: 10, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6, alignContent: 'start' } },
+          list.length ? list.map((e) => {
+            const on = !!picked[e.id]
+            return h('div', {
+              key: e.id,
+              onClick: () => this.toggleEx(isShip ? 'exShip' : 'exGear', e.id),
+              title: e.name,
+              style: {
+                border: '1px solid ' + (on ? '#e03131' : C.line),
+                background: on ? 'rgba(224,49,49,.12)' : C.surface,
+                borderRadius: 4, padding: '5px 7px', cursor: 'pointer', lineHeight: 1.4,
+                display: 'flex', alignItems: 'center', gap: 6,
+              },
+            },
+              h('span', { style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12 } }, e.name),
+              isShip
+                ? h('span', { style: Object.assign({}, S.dim, { flexShrink: 0 }) }, 'Lv' + e.lv)
+                : h('span', { style: Object.assign({}, S.dim, { flexShrink: 0 }) }, '×' + e.count),
+              on ? h('span', { style: { color: '#e03131', fontWeight: 700, flexShrink: 0 } }, '✓') : null,
+            )
+          }) : h('div', { style: S.dim }, '没有匹配的条目'),
+        ),
+        h('div', { style: { padding: '6px 12px', borderTop: '1px solid ' + C.line, fontSize: 11.5, opacity: 0.7 } },
+          '点卡片选中/取消 · 关掉窗口后生效'),
+      ),
     )
   }
 
@@ -465,7 +615,7 @@ class Panel extends React.Component {
           : null,
         h('span', { style: S.sep }),
         h('label', { style: S.chk },
-          h('input', { type: 'checkbox', style: S.cb, checked: st.showExclude, onChange: (e) => this.set('showExclude', e.target.checked) }),
+          h('input', { type: 'checkbox', style: S.cb, checked: st.showExclude || (Object.keys(st.exShip).length + Object.keys(st.exGear).length) > 0, onChange: (e) => this.set('showExclude', e.target.checked) }),
           h('span', null, '手动排除' + ((Object.keys(st.exShip).length + Object.keys(st.exGear).length) ? '（' + (Object.keys(st.exShip).length + Object.keys(st.exGear).length) + '）' : ''))),
       ),
       this.renderExclude(),
@@ -606,6 +756,7 @@ class Panel extends React.Component {
       h('div', { style: S.tabs }, tabs.map(([k, label]) =>
         h('div', { key: k, style: k === st.tab ? S.tabOn : S.tab, onClick: () => this.setState({ tab: k, msg: '' }) }, label))),
       st.tab === 'fleet' ? this.renderFleetTab() : st.tab === 'rank' ? this.renderRankTab() : this.renderGearTab(),
+      this.renderPicker(),
       h('div', { style: Object.assign({}, S.dim, { marginTop: 8, lineHeight: 1.7 }) },
         '数值取 Lv99 满值 · 命中按正常疲劳（闪会更高）· 支援发动率不计 · 敌方阵形未建模 · 未补给舰与陆航占用装备已排除'),
     )
