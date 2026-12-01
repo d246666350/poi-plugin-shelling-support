@@ -21,6 +21,15 @@ try {
   SHIP_IMG = null
 }
 
+/* poi 自己的舰娘头像组件（带卡背、按 marginMagic 缩放） */
+let PoiAvatar = null
+try {
+  const mod = require('views/components/etc/avatar')
+  PoiAvatar = mod && (mod.Avatar || mod.default) || null
+} catch (e) {
+  PoiAvatar = null
+}
+
 function shipImgUrl (mstId, ip, version, type) {
   if (!SHIP_IMG || !SHIP_IMG.getShipImgPath) return ''
   try { return SHIP_IMG.getShipImgPath(mstId, type || 'card', false, ip, version) } catch (e) { return '' }
@@ -395,6 +404,9 @@ class Panel extends React.Component {
 
   /** 表格里的小头像 */
   thumb (shipId, h2, w2) {
+    if (PoiAvatar) {
+      try { return h(PoiAvatar, { mstId: shipId, height: h2 || 34 }) } catch (e) {}
+    }
     const url = shipImgUrl(shipId, this.serverIp(), this.shipVersion(shipId), 'card')
     if (!url) return null
     return h('img', {
@@ -637,27 +649,30 @@ class Panel extends React.Component {
                 background: on ? 'rgba(224,49,49,.14)' : C.surface,
                 borderRadius: 4, padding: isShip ? 0 : '5px 7px', cursor: 'pointer',
                 lineHeight: 1.35, overflow: 'hidden', position: 'relative',
+                minHeight: isShip ? 112 : 42, color: 'inherit',
                 display: 'flex', flexDirection: isShip ? 'column' : 'row',
                 alignItems: isShip ? 'stretch' : 'center', gap: isShip ? 0 : 6,
               },
             },
-              img ? h('img', {
-                src: img,
-                alt: '',
-                draggable: false,
-                style: isShip
-                  ? { width: '100%', height: 92, objectFit: 'cover', objectPosition: 'top center', display: 'block', background: C.surface2 }
-                  : { width: 30, height: 30, objectFit: 'contain', flexShrink: 0 },
-                onError: (ev) => {
-                  // 卡片图取不到时退回战斗立绘
-                  if (isShip && !ev.target.dataset.fallback) {
-                    ev.target.dataset.fallback = '1'
-                    const alt = shipImgUrl(e.id, ip, this.shipVersion(e.id), 'remodel')
-                    if (alt) { ev.target.src = alt; return }
-                  }
-                  ev.target.style.display = 'none'
-                },
-              }) : null,
+              isShip && PoiAvatar
+                ? h('div', { style: { display: 'flex', justifyContent: 'center', padding: '4px 0 2px', background: C.surface2 } },
+                    h(PoiAvatar, { mstId: e.id, height: 76 }))
+                : img ? h('img', {
+                    src: img,
+                    alt: '',
+                    draggable: false,
+                    style: isShip
+                      ? { width: '100%', height: 84, objectFit: 'contain', objectPosition: 'center bottom', display: 'block', background: C.surface2 }
+                      : { width: 30, height: 30, objectFit: 'contain', flexShrink: 0 },
+                    onError: (ev) => {
+                      if (isShip && !ev.target.dataset.fallback) {
+                        ev.target.dataset.fallback = '1'
+                        const alt = shipImgUrl(e.id, ip, this.shipVersion(e.id), 'remodel')
+                        if (alt) { ev.target.src = alt; return }
+                      }
+                      ev.target.style.display = 'none'
+                    },
+                  }) : null,
               h('div', { style: { padding: isShip ? '4px 7px 5px' : 0, display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 } },
                 h('span', { style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12 } }, e.name),
                 isShip
