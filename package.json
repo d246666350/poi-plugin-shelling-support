@@ -28,6 +28,7 @@
   "files": [
     "index.es",
     "lib/",
+    "data/",
     "scripts/",
     "README.md",
     "LICENSE",

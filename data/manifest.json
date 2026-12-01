@@ -1,0 +1,12 @@
+{
+  "version": "0.2.0",
+  "builtAt": "2026-12-01T02:46:46.013Z",
+  "counts": {
+    "ships": 870,
+    "gear": 742,
+    "bonus": 1631,
+    "enemy": 882,
+    "equip": "20 舰种",
+    "improve": 374
+  }
+}

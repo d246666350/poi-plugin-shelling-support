@@ -139,6 +139,8 @@ class Panel extends React.Component {
       exShip: {},
       exGear: {},
       picker: null,        // null | 'ship' | 'gear'
+      dataInfo: null,
+      dataCheck: null,
       pickerTab: 'all',
       pickerQ: '',
       busy: false,
@@ -869,12 +871,170 @@ class Panel extends React.Component {
     )
   }
 
+  /* ── 数据页 ── */
+  /** 插件自身目录（拿不到 __dirname 时用 import.meta） */
+  pluginDir () {
+    try { if (typeof __dirname === 'string' && __dirname) return __dirname } catch (e) {}
+    try { return decodeURIComponent(new URL('.', import.meta.url).pathname).replace(/^\//, '') } catch (e) {}
+    return ''
+  }
+
+  dataDir () {
+    try { return require('path').join(this.pluginDir(), 'lib') } catch (e) { return '' }
+  }
+
+  overridePath () {
+    try { return require('path').join(this.pluginDir(), 'lib', 'data-override.js') } catch (e) { return '' }
+  }
+
+  readOverride () {
+    try {
+      const fs = require('fs')
+      const p = this.overridePath()
+      if (!p || !fs.existsSync(p)) return null
+      const st = fs.statSync(p)
+      return { path: p, size: st.size, mtime: st.mtime }
+    } catch (e) { return null }
+  }
+
+  builtinInfo () {
+    const c = {
+      舰娘: (window.KC_SHIPS || []).length,
+      装备: (window.KC_GEAR || []).length,
+      蓝字规则: (window.KC_BONUS || []).length,
+      深海栖舰: (window.KC_ENEMY || []).length,
+      改修表: (window.KC_IMPROVE || []).length,
+    }
+    const ov = this.readOverride()
+    return { counts: c, override: ov }
+  }
+
+  /** 从 github 拉 manifest */
+  checkData = () => {
+    this.setState({ dataCheck: { busy: true, text: '检查中…' } })
+    const url = 'https://raw.githubusercontent.com/d246666350/poi-plugin-shelling-support/main/data/manifest.json'
+    let https
+    try { https = require('https') } catch (e) { this.setState({ dataCheck: { text: '拿不到 https 模块' } }); return }
+    const req = https.get(url + '?t=' + Date.now(), { headers: { 'User-Agent': 'poi-plugin' } }, (res) => {
+      let body = ''
+      res.on('data', (d) => { body += d })
+      res.on('end', () => {
+        if (res.statusCode !== 200) { this.setState({ dataCheck: { text: '拉取失败：HTTP ' + res.statusCode } }); return }
+        try {
+          const m = JSON.parse(body)
+          const local = this.builtinInfo().counts
+          const diff = []
+          if (m.counts) {
+            if (m.counts.ships !== local['舰娘']) diff.push('舰娘 ' + local['舰娘'] + ' → ' + m.counts.ships)
+            if (m.counts.gear !== local['装备']) diff.push('装备 ' + local['装备'] + ' → ' + m.counts.gear)
+            if (m.counts.enemy !== local['深海栖舰']) diff.push('深海 ' + local['深海栖舰'] + ' → ' + m.counts.enemy)
+            if (m.counts.bonus !== local['蓝字规则']) diff.push('蓝字 ' + local['蓝字规则'] + ' → ' + m.counts.bonus)
+          }
+          this.setState({
+            dataCheck: {
+              manifest: m,
+              text: diff.length ? '有更新：' + diff.join('，') : '已是最新（条数一致）',
+            },
+          })
+        } catch (e) { this.setState({ dataCheck: { text: '解析失败：' + e.message } }) }
+      })
+    })
+    req.on('error', (e) => this.setState({ dataCheck: { text: '网络错误：' + e.message } }))
+    req.setTimeout(15000, () => { try { req.destroy() } catch (e) {} })
+  }
+
+  /** 下载 bundle 覆盖到 lib/data-override.js */
+  downloadData = () => {
+    this.setState({ dataCheck: { busy: true, text: '下载中…' } })
+    const url = 'https://raw.githubusercontent.com/d246666350/poi-plugin-shelling-support/main/data/data-bundle.js'
+    let https, fs
+    try { https = require('https'); fs = require('fs') } catch (e) { this.setState({ dataCheck: { text: '环境不支持写入' } }); return }
+    const target = this.overridePath()
+    if (!target) { this.setState({ dataCheck: { text: '找不到插件目录' } }); return }
+    const req = https.get(url + '?t=' + Date.now(), { headers: { 'User-Agent': 'poi-plugin' } }, (res) => {
+      if (res.statusCode !== 200) { this.setState({ dataCheck: { text: '下载失败：HTTP ' + res.statusCode } }); return }
+      const chunks = []
+      res.on('data', (d) => chunks.push(d))
+      res.on('end', () => {
+        try {
+          const buf = Buffer.concat(chunks)
+          if (buf.length < 10000) throw new Error('文件太小，可能不是数据包')
+          fs.writeFileSync(target, buf)
+          this.setState({
+            dataInfo: this.builtinInfo(),
+            dataCheck: { text: '已写入 ' + Math.round(buf.length / 1024) + ' KB，重启 poi 生效' },
+          })
+        } catch (e) { this.setState({ dataCheck: { text: '写入失败：' + e.message } }) }
+      })
+    })
+    req.on('error', (e) => this.setState({ dataCheck: { text: '网络错误：' + e.message } }))
+    req.setTimeout(30000, () => { try { req.destroy() } catch (e) {} })
+  }
+
+  removeOverride = () => {
+    try {
+      const fs = require('fs')
+      const p = this.overridePath()
+      if (p && fs.existsSync(p)) fs.unlinkSync(p)
+      this.setState({ dataInfo: this.builtinInfo(), dataCheck: { text: '已删除覆盖包，重启 poi 恢复内置数据' } })
+    } catch (e) { this.setState({ dataCheck: { text: '删除失败：' + e.message } }) }
+  }
+
+  renderDataTab () {
+    const st = this.state
+    const info = st.dataInfo || this.builtinInfo()
+    const c = info.counts
+    const ov = info.override
+    const dk = st.dataCheck || {}
+
+    const row = (k, v) => h('tr', { key: k },
+      h('td', { style: Object.assign({}, S.td, S.tdL, { opacity: 0.75 }) }, k),
+      h('td', { style: Object.assign({}, S.td, S.tdL) }, v),
+    )
+
+    return h('div', null,
+      h('div', { style: Object.assign({}, S.bar, { alignItems: 'center' }) },
+        h(Button, { icon: 'refresh', onClick: this.checkData, loading: dk.busy }, '检查更新'),
+        h(Button, { icon: 'download', onClick: this.downloadData, disabled: dk.busy }, '下载并应用'),
+        ov ? h(Button, { icon: 'undo', onClick: this.removeOverride }, '恢复内置数据') : null,
+        h('span', { style: Object.assign({}, S.dim, { marginLeft: 8 }) }, dk.text || ''),
+      ),
+      h('div', { style: S.card },
+        h('div', { style: S.cardHead },
+          h('span', { style: S.cardTitle }, '内置数据'),
+          h('span', { style: S.stat }, ov ? '正在使用覆盖包' : '使用插件自带数据'),
+        ),
+        h('table', { style: S.tbl },
+          h('tbody', null,
+            row('舰娘', c['舰娘'] + ' 艘'),
+            row('装备', c['装备'] + ' 件'),
+            row('蓝字规则', c['蓝字规则'] + ' 条'),
+            row('深海栖舰', c['深海栖舰'] + ' 艘'),
+            row('改修表', c['改修表'] + ' 条'),
+            row('来源', 'kcwiki（舰船/敌舰/装备）+ api_start2（属性）+ sakura 蓝字库 + 改修表'),
+          )),
+      ),
+      ov ? h('div', { style: S.card },
+        h('div', { style: S.cardHead }, h('span', { style: S.cardTitle }, '覆盖包')),
+        h('table', { style: S.tbl },
+          h('tbody', null,
+            row('文件', ov.path),
+            row('大小', Math.round(ov.size / 1024) + ' KB'),
+            row('下载时间', new Date(ov.mtime).toLocaleString()),
+          )),
+      ) : null,
+      h('div', { style: Object.assign({}, S.dim, { marginTop: 8, lineHeight: 1.8 }) },
+        '「检查更新」比较的是 GitHub 仓库里的 data/manifest.json；「下载并应用」会写 lib/data-override.js，',
+        '重启 poi 后覆盖内置数据。想退回内置数据点「恢复内置数据」。'),
+    )
+  }
+
   render () {
     const st = this.state
     const nShips = Object.keys(this.props.ships || {}).length
     const nEquips = Object.keys(this.props.equips || {}).length
     const avail = this.availCount()
-    const tabs = [['fleet', '编成'], ['rank', '排行'], ['gear', '配装']]
+    const tabs = [['fleet', '编成'], ['rank', '排行'], ['gear', '配装'], ['data', '数据']]
 
     return h('div', { style: S.wrap },
       h('div', { style: S.head },
@@ -884,7 +1044,10 @@ class Panel extends React.Component {
       ),
       h('div', { style: S.tabs }, tabs.map(([k, label]) =>
         h('div', { key: k, style: k === st.tab ? S.tabOn : S.tab, onClick: () => this.setState({ tab: k, msg: '' }) }, label))),
-      st.tab === 'fleet' ? this.renderFleetTab() : st.tab === 'rank' ? this.renderRankTab() : this.renderGearTab(),
+      st.tab === 'fleet' ? this.renderFleetTab()
+        : st.tab === 'rank' ? this.renderRankTab()
+          : st.tab === 'gear' ? this.renderGearTab()
+            : this.renderDataTab(),
       this.renderPicker(),
       h('div', { style: Object.assign({}, S.dim, { marginTop: 8, lineHeight: 1.7 }) },
         '数值取 Lv99 满值 · 命中按正常疲劳（闪会更高）· 支援发动率不计 · 敌方阵形未建模 · 未补给舰与陆航占用装备已排除'),
