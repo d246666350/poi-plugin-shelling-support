@@ -175,6 +175,8 @@ class Panel extends React.Component {
       msg: '',
       result: null,
       rank: null,
+      rankScope: ls('kc_sup_rank_scope', 'all'),   // all / owned
+      ownedIds: {},
       gearShip: '',
       gearResult: null,
     }
@@ -357,10 +359,21 @@ class Panel extends React.Component {
       try {
         const { fleet, items } = this.buildInput()
         const st = this.state
-        const base = this.baseParams(fleet, items)
+        // 拥有记录（用于标注）
+        const owned = {}
+        fleet.forEach((f) => { owned[f.id] = true })
+        // 排行范围：全部舰娘（指导培养/获取）或只算已拥有
+        let pool = fleet
+        if (st.rankScope === 'all') {
+          pool = ENGINE.allShips().map((s) => ({
+            id: s[0], lv: 99, luck: s[17] || 10, exslot: true, cond: 85, fleet: 0,
+          }))
+        }
+        this.setState({ ownedIds: owned })
+        const base = this.baseParams(pool, items)
         const rows = ENGINE.rankShips(Object.assign({}, base, {
           invList: items,
-          shinyOnly: st.dual ? (st.shinyNight || st.shinyBoss) : st.shinyOnly,
+          shinyOnly: st.rankScope === 'owned' ? (st.dual ? (st.shinyNight || st.shinyBoss) : st.shinyOnly) : false,
           enemy: this.enemyOf(st.enemyBoss || st.enemyNight),
           limit: 0,
         }))
@@ -893,6 +906,7 @@ class Panel extends React.Component {
         this.select('优化', st.metric, [['ratio', '费效比'], ['kill', '收益最大']], (v) => this.set('metric', v, 'kc_sup_metric'), 100),
         this.num('最低等级', st.minLv, (v) => this.set('minLv', v)),
         this.select('目标', st.enemyBoss, [['', '（不选，按攻击力）']].concat(ENEMY_LIST.map((e) => [String(e[0]), e[1] + ' · HP' + e[3] + ' 甲' + e[4]])), (v) => this.set('enemyBoss', v), 200),
+        this.select('范围', st.rankScope, [['all', '全部舰娘'], ['owned', '仅已拥有']], (v) => this.set('rankScope', v, 'kc_sup_rank_scope'), 110),
         h('span', { style: { flex: 1 } }),
         h(Button, { intent: 'primary', icon: 'chart', loading: st.busy, onClick: this.runRank }, st.busy ? '计算中' : '刷新排行'),
       ),
@@ -923,8 +937,10 @@ class Panel extends React.Component {
                   h('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
                     this.thumb(r.ship[0], 46),
                     h('span', { style: { whiteSpace: 'nowrap' } },
-                      h('span', { style: { fontWeight: i === 0 ? 600 : 400 } }, r.ship[1]),
-                      h('span', { style: S.dim }, ' Lv' + ((r.inst && r.inst.lv) || 99))))),
+                      h('span', { style: { fontWeight: i === 0 ? 600 : 400, opacity: (st.rankScope === 'all' && !st.ownedIds[r.ship[0]]) ? 0.55 : 1 } }, r.ship[1]),
+                      st.rankScope === 'all' && !st.ownedIds[r.ship[0]]
+                        ? h('span', { style: { fontSize: 10, opacity: 0.5, marginLeft: 4 } }, '未持有')
+                        : h('span', { style: S.dim }, ' Lv' + ((r.inst && r.inst.lv) || 99))))),
                 h('td', { style: S.td }, r.attack),
                 h('td', { style: S.td }, r.hitRate.toFixed(0) + '%'),
                 h('td', { style: Object.assign({}, S.td, { color: r.kill >= 50 ? C.ok : 'inherit' }) }, r.kill ? r.kill.toFixed(1) + '%' : '—'),
@@ -937,6 +953,7 @@ class Panel extends React.Component {
           ))
         : h('div', { style: S.dim }, '点「刷新排行」算出各舰种的支援价值与推荐配装。'),
       h('div', { style: Object.assign({}, S.dim, { marginTop: 8, lineHeight: 1.8 }) },
+        '默认对全部 ' + (ENGINE ? ENGINE.allShips().length : '') + ' 艘舰娘排名（灰字为未持有），可切「仅已拥有」。',
         '驱逐固定显示（编成要 2 艘）；其余舰种按目标动态显示——',
         '该舰种最佳舰击沉率 < 10% 就不列（例如轻巡打重甲时）。',
         '每个舰种最多列前 ' + PER_GROUP + ' 艘，「推荐配装」是该舰在本页参数下的最优方案。'),
