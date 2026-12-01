@@ -1,0 +1,37 @@
+name: publish
+
+# 通过 npm Trusted Publisher（OIDC）发布，不需要 2FA、不需要 token
+# 触发方式：手动点 Run workflow，或推送 v* 标签
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  id-token: write      # OIDC 必需
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted Publisher 要求较新的 npm（>= 11.5）
+      - name: 升级 npm
+        run: npm install -g npm@latest
+
+      - name: 自测
+        run: node scripts/test-engine.cjs
+
+      - name: 发布
+        run: npm publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ''
