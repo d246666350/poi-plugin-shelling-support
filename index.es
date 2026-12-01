@@ -464,13 +464,12 @@ class Panel extends React.Component {
       ),
       h('table', { style: S.tbl },
         h('colgroup', null,
-          [256, 46, 46, 46, 56, 56, 56, 320].map((w, i) => h('col', { key: i, style: { width: w } })),
+          [236, 44, 44, 44, 52, 52, 52, 66, 66, 66].map((w, i) => h('col', { key: i, style: { width: w } })),
           h('col')),
         h('thead', null,
           h('tr', null,
-            ['舰娘', '攻击', '命中', '暴击', '击沉', '大破', '中破', '配装']
-              .map((t, i) => h('th', { key: t, style: Object.assign({}, S.th, i === 0 || i === 7 ? S.thL : {}) }, t))
-              .concat([h('th', { key: 'sp' })]))),
+            ['舰娘', '攻击', '命中', '暴击', '击沉', '大破', '中破', '期望', '命中项', '回避项', '配装']
+              .map((t, i) => h('th', { key: t, style: Object.assign({}, S.th, i === 0 || i === 10 ? S.thL : {}) }, t)))),
         h('tbody', null, res.rows.map((r, i) => h('tr', { key: i },
           h('td', { style: Object.assign({}, S.td, S.tdL) },
             h('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
@@ -484,6 +483,9 @@ class Panel extends React.Component {
           h('td', { style: Object.assign({}, S.td, { color: r.ev.kill >= 50 ? C.ok : 'inherit', fontWeight: r.ev.kill >= 50 ? 600 : 400 }) }, r.ev.kill ? r.ev.kill.toFixed(1) + '%' : '—'),
           h('td', { style: S.td }, r.ev.heavy ? r.ev.heavy.toFixed(1) + '%' : '—'),
           h('td', { style: S.td }, r.ev.medium ? r.ev.medium.toFixed(1) + '%' : '—'),
+          h('td', { style: S.td }, r.ev.expected ? r.ev.expected.toFixed(0) : '—'),
+          h('td', { style: Object.assign({}, S.td, { opacity: 0.75 }) }, r.ev.term ? Math.round(r.ev.term) : '—'),
+          h('td', { style: Object.assign({}, S.td, { opacity: 0.75 }) }, r.ev.evade ? Math.round(r.ev.evade) : '—'),
           h('td', { style: Object.assign({}, S.td, S.tdL, { whiteSpace: 'normal', padding: '2px 6px' }) },
             h('div', { style: { display: 'flex', flexDirection: 'column' } },
               (function () {
@@ -500,7 +502,6 @@ class Panel extends React.Component {
                     h('span', { style: { opacity: 0.65, fontSize: 10.5, whiteSpace: 'nowrap', flexShrink: 0 } }, sl.star ? '★' + sl.star : ''))
                 })
               }).call(this))),
-          h('td', { key: 'sp' })
         ))),
       ),
     )
@@ -890,7 +891,7 @@ class Panel extends React.Component {
   }
 }
 
-export const windowMode = false
+export const windowMode = true
 
 export const reactClass = connect((state) => ({
   hq: state.info.basic ? state.info.basic.api_level : 0,
