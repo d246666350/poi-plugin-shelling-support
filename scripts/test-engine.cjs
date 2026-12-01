@@ -69,15 +69,10 @@ console.log('== 单舰求解（含空母无攻击机） ==')
   KC.clearInventory()
   const r = KC.solve(ship('飛龍改三')[0], { eng: 1, form: 1, target: 171 })
   ok(r && r.maxAttack, '飛龍改三 可求解')
-  const radarsOnly = r.maxAttack.slots.every((sl) => {
-    const g = win.KC_GEAR.filter((x) => x[0] === sl.id)[0]
-    return !g || (g[4] + g[5]) === 0   // 雷装+爆装 = 0
-  })
-  if (radarsOnly) {
-    ok(r.maxAttack.attack <= 1, '空母纯电探配置攻击力≈0（无攻击机）', 'attack=' + r.maxAttack.attack)
-  } else {
-    ok(true, '空母配置带了攻击机（跳过）')
-  }
+  // 炮击支援没有「空母必须带攻击机」的限制（那条属于航空支援）
+  const g0 = win.KC_GEAR.filter((x) => x[0] === r.maxAttack.slots[0].id)[0]
+  ok(!!g0, '空母方案有装备', g0 ? g0[1] : '-')
+  ok(r.maxAttack.attack > 0, '空母攻击力按公式算（不因无攻击机归零）', 'attack=' + r.maxAttack.attack)
 }
 
 console.log('== 引擎：一队 ==')
