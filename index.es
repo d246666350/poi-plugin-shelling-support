@@ -1117,7 +1117,7 @@ class Panel extends React.Component {
 
   /** 从 github 拉 manifest */
   checkData = () => {
-    this.setState({ dataCheck: { busy: true, text: '检查中…' } })
+    this.setState({ dataCheck: { busy: true, checked: true, text: '检查中…' } })
     const url = 'https://raw.githubusercontent.com/d246666350/poi-plugin-shelling-support/main/data/manifest.json'
     let https
     try { https = require('https') } catch (e) { this.setState({ dataCheck: { text: '拿不到 https 模块' } }); return }
@@ -1140,15 +1140,18 @@ class Panel extends React.Component {
             dataCheck: {
               manifest: m,
               remote: m,
+              checked: true,
+              hasUpdate: (!!m.dataVersion && (!mf || m.dataVersion !== mf.dataVersion)) || diff.length > 0,
               text: (m.dataVersion && mf && m.dataVersion === mf.dataVersion && !diff.length)
                 ? '已是最新（' + m.dataVersion + '）'
-                : (diff.length ? '有更新：' + diff.join('，') : '远端 ' + (m.dataVersion || '') + '，条数一致'),
+                : (diff.length ? '有新数据：' + diff.join('，') + '（' + (m.dataVersion || '') + '）' : '远端 ' + (m.dataVersion || '') + '，条数一致'),
             },
           })
         } catch (e) { this.setState({ dataCheck: { text: '解析失败：' + e.message } }) }
       })
     })
     req.on('error', (e) => this.setState({ dataCheck: { text: '网络错误：' + e.message } }))
+    req.on('timeout', () => { try { req.destroy() } catch (e) {} })
     req.setTimeout(15000, () => { try { req.destroy() } catch (e) {} })
   }
 
@@ -1235,6 +1238,11 @@ class Panel extends React.Component {
 
   renderDataTab () {
     const st = this.state
+    // 第一次进这个页时自动查一次，有新版本才显示下载按钮
+    if (!st.dataCheck && !this._autoChecked) {
+      this._autoChecked = true
+      setTimeout(this.checkData, 400)
+    }
     const info = st.dataInfo || this.builtinInfo()
     const c = info.counts
     const mf = info.manifest
@@ -1248,8 +1256,10 @@ class Panel extends React.Component {
 
     return h('div', null,
       h('div', { style: Object.assign({}, S.bar, { alignItems: 'center' }) },
-        h(Button, { icon: 'refresh', onClick: this.checkData, loading: dk.busy }, '检查更新'),
-        h(Button, { icon: 'download', onClick: this.downloadData, disabled: dk.busy }, '下载并应用'),
+        h(Button, { icon: 'refresh', onClick: this.checkData, loading: dk.busy }, dk.checked ? '再检查一次' : '检查更新'),
+        dk.hasUpdate
+          ? h(Button, { icon: 'download', intent: 'primary', onClick: this.downloadData, disabled: dk.busy }, '下载并应用')
+          : null,
         ov ? h(Button, { icon: 'undo', onClick: this.removeOverride }, '恢复内置数据') : null,
         h('span', { style: Object.assign({}, S.dim, { marginLeft: 8 }) }, dk.text || ''),
       ),
