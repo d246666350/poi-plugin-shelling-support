@@ -1,5 +1,6 @@
 import React from 'react'
 import { connect } from 'react-redux'
+import { Button, HTMLSelect } from '@blueprintjs/core'
 
 const h = React.createElement
 
@@ -12,24 +13,48 @@ try {
   LOAD_ERR = e.message
 }
 
+/* ── 配色：跟着 poi 的浅色主题走，中性灰蓝 ── */
+const C = {
+  line: '#d8dbe0',
+  lineSoft: '#e8ebef',
+  text: '#1c2127',
+  dim: '#5f6b7c',
+  bg: '#ffffff',
+  bgSoft: '#f6f7f9',
+  accent: '#215db0',
+  ok: '#1c6e42',
+  bad: '#a82a2a',
+}
+
 const S = {
-  wrap: { padding: '8px 12px', fontSize: 12.5, height: '100%', overflow: 'auto', boxSizing: 'border-box' },
-  row: { display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap', margin: '6px 0' },
-  field: { display: 'flex', flexDirection: 'column', gap: 3, margin: 0 },
-  lab: { fontSize: 11.5, color: '#a0aec0' },
-  sel: { background: '#1a202c', color: '#e2e8f0', border: '1px solid #2d3748', borderRadius: 4, padding: '3px 6px', fontSize: 12 },
-  inp: { background: '#1a202c', color: '#e2e8f0', border: '1px solid #2d3748', borderRadius: 4, padding: '3px 6px', fontSize: 12, width: 70 },
-  chk: { display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#cbd5e0', lineHeight: '16px', margin: 0 },
-  cb: { margin: 0, width: 13, height: 13 },
-  btn: { padding: '5px 14px', borderRadius: 5, border: '1px solid #4a5568', background: '#2d3748', color: '#e2e8f0', cursor: 'pointer', fontSize: 12.5 },
-  btnPri: { padding: '5px 14px', borderRadius: 5, border: '1px solid #2b6cb0', background: '#2c5282', color: '#fff', cursor: 'pointer', fontSize: 12.5 },
-  dim: { color: '#a0aec0', fontSize: 11.5 },
-  ok: { color: '#68d391' },
-  bad: { color: '#fc8181' },
-  tbl: { borderCollapse: 'collapse', width: '100%', marginTop: 6, fontSize: 11.5 },
-  th: { textAlign: 'left', padding: '4px 6px', borderBottom: '1px solid #2d3748', color: '#a0aec0', fontWeight: 500, whiteSpace: 'nowrap' },
-  td: { padding: '3px 6px', borderBottom: '1px solid #1f2733', verticalAlign: 'top' },
-  h3: { margin: '12px 0 4px', fontSize: 13.5 },
+  wrap: { padding: '10px 12px 18px', fontSize: 12.5, color: C.text, height: '100%', overflowY: 'auto', boxSizing: 'border-box' },
+  head: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 8 },
+  title: { fontSize: 14, fontWeight: 600 },
+  dim: { color: C.dim, fontSize: 11.5 },
+  bar: {
+    display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
+    padding: '7px 10px', background: C.bgSoft, border: '1px solid ' + C.line,
+    borderRadius: 4, marginBottom: 8,
+  },
+  group: { display: 'flex', alignItems: 'center', gap: 8 },
+  sep: { width: 1, height: 16, background: C.line },
+  field: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 70 },
+  lab: { fontSize: 11, color: C.dim, lineHeight: '14px' },
+  chk: { display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, lineHeight: '18px', cursor: 'pointer', margin: 0, whiteSpace: 'nowrap' },
+  cb: { margin: 0, width: 13, height: 13, flexShrink: 0 },
+  card: { border: '1px solid ' + C.line, borderRadius: 4, background: C.bg, marginBottom: 10, overflow: 'hidden' },
+  cardHead: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '6px 10px', background: C.bgSoft, borderBottom: '1px solid ' + C.line },
+  cardTitle: { fontSize: 13, fontWeight: 600 },
+  stat: { fontSize: 11.5, color: C.dim },
+  statNum: { fontWeight: 600, color: C.text },
+  tbl: { width: '100%', borderCollapse: 'collapse', fontSize: 11.5 },
+  th: { textAlign: 'right', padding: '4px 6px', color: C.dim, fontWeight: 500, borderBottom: '1px solid ' + C.line, whiteSpace: 'nowrap', background: C.bg },
+  thL: { textAlign: 'left' },
+  td: { textAlign: 'right', padding: '3px 6px', borderBottom: '1px solid ' + C.lineSoft, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
+  tdL: { textAlign: 'left' },
+  gear: { display: 'inline-block', padding: '0 5px', margin: '1px 3px 1px 0', border: '1px solid ' + C.line, borderRadius: 3, background: C.bgSoft, fontSize: 11, whiteSpace: 'nowrap' },
+  err: { color: C.bad, fontSize: 12 },
+  msg: { fontSize: 11.5, color: C.dim, margin: '6px 0 4px', minHeight: 16 },
 }
 
 function ls (k, d) {
@@ -38,7 +63,7 @@ function ls (k, d) {
 function save (k, v) { try { window.localStorage.setItem(k, JSON.stringify(v)) } catch (e) {} }
 
 const ENEMY_LIST = ENGINE ? ENGINE.enemyList.filter((e) => e[2] !== 13 && e[1].indexOf('小鬼') < 0 && e[3] + 0.7 * e[4] <= 183) : []
-const TYPE_NAME = { 2: '驱逐', 3: '轻巡', 4: '雷巡', 5: '重巡', 6: '重巡', 7: '轻母', 8: '战舰', 9: '战舰', 10: '浮游要塞', 11: '空母', 13: '潜水', 15: '补给', 16: '水上机母', 18: '装甲空母' }
+const GOAL_NAME = { kill: '击沉', heavy: '大破', medium: '中破' }
 
 class Panel extends React.Component {
   constructor (props) {
@@ -64,12 +89,11 @@ class Panel extends React.Component {
 
   componentDidMount () {
     if (!ENGINE) { this.setState({ msg: '引擎加载失败：' + LOAD_ERR }); return }
-    // 恢复上次结果（poi 切面板会卸载组件，不能每次都重算 6 秒）
     const saved = ls('kc_sup_last', null)
     if (saved && saved.result && saved.at) {
       this.setState({
         result: saved.result,
-        msg: '上次结果（' + new Date(saved.at).toLocaleTimeString() + '），要最新就重新点开始编成',
+        msg: '上次结果 · ' + new Date(saved.at).toLocaleTimeString(),
       })
     }
   }
@@ -86,6 +110,11 @@ class Panel extends React.Component {
   set (k, v, storeKey) {
     this.setState({ [k]: v })
     if (storeKey) save(storeKey, v)
+  }
+
+  hasTarget () {
+    const st = this.state
+    return st.dual ? !!(st.enemyNight || st.enemyBoss) : !!st.enemyBoss
   }
 
   /** poi state → 引擎输入 */
@@ -109,15 +138,11 @@ class Panel extends React.Component {
       if (s.api_slot_ex > 0) busyItems[s.api_slot_ex] = true
     })
 
-    // 陆航（基地航空队）占用的装备实例
     const airbaseItems = {}
     ;(this.props.airbase || []).forEach((ab) => {
-      (ab.api_plane_info || []).forEach((p) => {
-        if (p && p.api_slotid > 0) airbaseItems[p.api_slotid] = true
-      })
+      (ab.api_plane_info || []).forEach((p) => { if (p && p.api_slotid > 0) airbaseItems[p.api_slotid] = true })
     })
 
-    // 未补给（燃料或弹药为 0）的舰娘不能参与支援（kcwiki「未補給の艦娘は支援艦隊に参加できない」）
     const fleet = Object.keys(ships).map((key) => {
       const s = ships[key]
       if (!s) return null
@@ -142,10 +167,19 @@ class Panel extends React.Component {
     return { fleet, items }
   }
 
+  availCount () {
+    try {
+      const { fleet, items } = this.buildInput()
+      return { ships: fleet.length, items: items.length }
+    } catch (e) {
+      return { ships: 0, items: 0 }
+    }
+  }
+
   run = () => {
     if (!ENGINE) return
     const st = this.state
-    this.setState({ busy: true, msg: '计算中…（几秒）' })
+    this.setState({ busy: true, msg: '计算中…（单队约 6 秒，会短暂卡住界面）' })
     setTimeout(() => {
       try {
         const { fleet, items } = this.buildInput()
@@ -171,13 +205,12 @@ class Panel extends React.Component {
         const enemyOf = (id) => (id ? ENGINE.enemyById(+id) : null)
 
         if (st.dual) {
-          const params = {
+          const res = ENGINE.buildDual({
             prio: st.prio,
             invList: items,
             night: Object.assign({}, base, { enemy: enemyOf(st.enemyNight), invList: items }),
             boss: Object.assign({}, base, { enemy: enemyOf(st.enemyBoss), invList: items }),
-          }
-          const res = ENGINE.buildDual(params)
+          })
           if (res.error) this.setState({ busy: false, msg: res.error })
           else {
             const result = { dual: true, night: res.night, boss: res.boss }
@@ -204,50 +237,7 @@ class Panel extends React.Component {
     }, 30)
   }
 
-  renderTable (res) {
-    if (!res || !res.rows) return null
-    const rows = res.rows
-    const v = res.verdict
-    const killSum = rows.reduce((a, r) => a + (r.ev.kill || 0), 0)
-    const survive = rows.reduce((a, r) => a * (1 - Math.min(1, Math.max(0, (r.ev.kill || 0) / 100))), 1)
-
-    return h('div', null,
-      h('div', { style: { fontSize: 12, margin: '4px 0' } },
-        v && v.ok ? h('span', { style: S.ok }, '✓ 炮击支援成立') : h('span', { style: S.bad }, '✗ ' + (v ? v.why.join('；') : '')),
-        h('span', { style: S.dim }, '　' + (v ? ENGINE.compText(v.c) : '')),
-        h('span', { style: S.dim }, '　期望击沉 ' + (killSum / 100).toFixed(2) + '　目标击沉率 ' + ((1 - survive) * 100).toFixed(1) + '%'),
-        h('span', { style: S.dim }, '　资源 ' + res.fuel + ' / ' + res.ammo + '　费效比 ' + (res.total / Math.max(1, res.cost)).toFixed(4)),
-      ),
-      h('div', { style: { overflowX: 'auto' } },
-      h('table', { style: S.tbl },
-        h('thead', null, h('tr', null,
-          ['舰', '攻击', '命中', '暴击', '击沉', '大破', '中破', '燃料', '弹药', '配装'].map((t) => h('th', { key: t, style: S.th }, t)),
-        )),
-        h('tbody', null, rows.map((r, i) => h('tr', { key: i },
-          h('td', { style: S.td }, r.ship[1] + ' Lv' + ((r.inst && r.inst.lv) || 99)),
-          h('td', { style: S.td }, r.plan.attack),
-          h('td', { style: S.td }, r.ev.hitRate.toFixed(1) + '%'),
-          h('td', { style: S.td }, r.ev.critRate + '%'),
-          h('td', { style: S.td }, r.ev.kill ? r.ev.kill.toFixed(1) + '%' : '—'),
-          h('td', { style: S.td }, r.ev.heavy ? r.ev.heavy.toFixed(1) + '%' : '—'),
-          h('td', { style: S.td }, r.ev.medium ? r.ev.medium.toFixed(1) + '%' : '—'),
-          h('td', { style: S.td }, r.fuel),
-          h('td', { style: S.td }, r.ammo),
-          h('td', { style: S.td }, r.plan.slots.filter((sl) => sl.id).map((sl) => {
-            const g = ENGINE.gearById(sl.id)
-            return (sl.slot === '補強' ? '[补]' : '') + (g ? g[1] : '#' + sl.id) + (sl.star ? '★' + sl.star : '')
-          }).join(' / ')),
-        ))),
-      )),
-    )
-  }
-
-  hasTarget () {
-    const st = this.state
-    return st.dual ? !!(st.enemyNight || st.enemyBoss) : !!st.enemyBoss
-  }
-
-  /** 导出成 noro6 / jervis 认的 predeck JSON（fleet-export 插件同款格式） */
+  /* ── 导出 ── */
   buildPredeck () {
     const res = this.state.result
     if (!res) return null
@@ -281,7 +271,7 @@ class Panel extends React.Component {
       el.select()
       document.execCommand('copy')
       document.body.removeChild(el)
-      this.setState({ msg: label + ' 已复制（' + text.length + ' 字符），粘贴到浏览器地址栏' })
+      this.setState({ msg: label + ' 已复制（' + text.length + ' 字符）' })
     } catch (e) {
       this.setState({ msg: '复制失败：' + e.message })
     }
@@ -297,20 +287,79 @@ class Panel extends React.Component {
     this.copyText(url, target === 'jervis' ? 'jervis 链接' : 'noro6 链接')
   }
 
-  /** 当前排除设置下的可用数量 */
-  availText () {
-    try {
-      const { fleet, items } = this.buildInput()
-      return '　可用 ' + fleet.length + ' 舰 / ' + items.length + ' 件装备'
-    } catch (e) { return '' }
+  /* ── 渲染 ── */
+  renderSelect (label, value, options, onChange, width) {
+    return h('div', { style: Object.assign({}, S.field, width ? { minWidth: width } : {}) },
+      h('span', { style: S.lab }, label),
+      h(HTMLSelect, {
+        value,
+        onChange: (e) => onChange(e.target.value),
+        fill: true,
+        minimal: true,
+        style: { fontSize: 12 },
+      }, options.map((o) => h('option', { key: o[0], value: o[0] }, o[1]))),
+    )
   }
 
-  renderEnemySelect (value, onChange, label) {
-    return h('div', { style: S.field },
-      h('label', { style: S.lab }, label),
-      h('select', { style: Object.assign({ maxWidth: 220 }, S.sel), value, onChange: (e) => onChange(e.target.value) },
-        h('option', { value: '' }, '（不选，按攻击力）'),
-        ENEMY_LIST.map((e) => h('option', { key: e[0], value: String(e[0]) }, e[1] + '（HP' + e[3] + ' 甲' + e[4] + '）')),
+  renderNum (label, value, onChange, width) {
+    return h('div', { style: Object.assign({}, S.field, { minWidth: width || 64 }) },
+      h('span', { style: S.lab }, label),
+      h('input', {
+        type: 'number', value, onChange: (e) => onChange(e.target.value),
+        style: { width: '100%', boxSizing: 'border-box', padding: '3px 5px', fontSize: 12, border: '1px solid ' + C.line, borderRadius: 3, color: C.text, background: C.bg },
+      }),
+    )
+  }
+
+  renderEnemy (label, value, onChange) {
+    return this.renderSelect(label, value,
+      [['', '（不选，按攻击力）']].concat(ENEMY_LIST.map((e) => [String(e[0]), e[1] + ' · HP' + e[3] + ' 甲' + e[4]])),
+      onChange, 200)
+  }
+
+  renderFleet (title, res, tag) {
+    if (!res || !res.rows) return null
+    const v = res.verdict
+    const killSum = res.rows.reduce((a, r) => a + (r.ev.kill || 0), 0)
+    const survive = res.rows.reduce((a, r) => a * (1 - Math.min(1, Math.max(0, (r.ev.kill || 0) / 100))), 1)
+    const ratio = res.total / Math.max(1, res.cost)
+
+    return h('div', { style: S.card },
+      h('div', { style: S.cardHead },
+        h('span', { style: S.cardTitle }, title),
+        tag ? h('span', { style: S.stat }, tag) : null,
+        v && v.ok
+          ? h('span', { style: { color: C.ok, fontSize: 11.5, fontWeight: 600 } }, '✓ 炮击支援成立')
+          : h('span', { style: { color: C.bad, fontSize: 11.5, fontWeight: 600 } }, '✗ ' + (v ? v.why.join('；') : '')),
+        h('span', { style: S.stat }, v ? ENGINE.compText(v.c) : ''),
+        h('span', { style: { flex: 1 } }),
+        h('span', { style: S.stat }, '期望击沉 ', h('b', { style: S.statNum }, (killSum / 100).toFixed(2))),
+        h('span', { style: S.stat }, '击沉率 ', h('b', { style: S.statNum }, ((1 - survive) * 100).toFixed(1) + '%')),
+        h('span', { style: S.stat }, '资源 ', h('b', { style: S.statNum }, res.fuel + ' / ' + res.ammo)),
+        h('span', { style: S.stat }, '费效比 ', h('b', { style: S.statNum }, ratio.toFixed(3))),
+      ),
+      h('table', { style: S.tbl },
+        h('thead', null, h('tr', null,
+          ['舰娘', '攻击', '命中', '暴击', '击沉', '大破', '中破', '配装'].map((t, i) =>
+            h('th', { key: t, style: Object.assign({}, S.th, i === 0 || i === 7 ? S.thL : {}) }, t)),
+        )),
+        h('tbody', null, res.rows.map((r, i) => h('tr', { key: i },
+          h('td', { style: Object.assign({}, S.td, S.tdL) },
+            h('span', { style: { fontWeight: 500 } }, r.ship[1]),
+            h('span', { style: S.dim }, ' Lv' + ((r.inst && r.inst.lv) || 99))),
+          h('td', { style: S.td }, r.plan.attack),
+          h('td', { style: S.td }, r.ev.hitRate.toFixed(0) + '%'),
+          h('td', { style: S.td }, r.ev.critRate + '%'),
+          h('td', { style: Object.assign({}, S.td, { color: r.ev.kill >= 50 ? C.ok : C.text, fontWeight: r.ev.kill >= 50 ? 600 : 400 }) }, r.ev.kill ? r.ev.kill.toFixed(1) + '%' : '—'),
+          h('td', { style: S.td }, r.ev.heavy ? r.ev.heavy.toFixed(1) + '%' : '—'),
+          h('td', { style: S.td }, r.ev.medium ? r.ev.medium.toFixed(1) + '%' : '—'),
+          h('td', { style: Object.assign({}, S.td, S.tdL, { whiteSpace: 'normal' }) },
+            r.plan.slots.filter((sl) => sl.id).map((sl, k) => {
+              const g = ENGINE.gearById(sl.id)
+              return h('span', { key: k, style: S.gear },
+                (sl.slot === '補強' ? '补·' : '') + (g ? g[1] : '#' + sl.id) + (sl.star ? ' ★' + sl.star : ''))
+            })),
+        ))),
       ),
     )
   }
@@ -320,31 +369,36 @@ class Panel extends React.Component {
     const res = st.result
     const nShips = Object.keys(this.props.ships || {}).length
     const nEquips = Object.keys(this.props.equips || {}).length
+    const avail = this.availCount()
+    const hasTarget = this.hasTarget()
 
     return h('div', { style: S.wrap },
-      h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' } },
-        h('span', { style: { fontSize: 14, fontWeight: 600 } }, '支援编成'),
-        h('span', { style: S.dim }, '母港 ' + nShips + ' 舰 / ' + nEquips + ' 装备 · HQ ' + (this.props.hq || '?') + this.availText()),
-        h('span', { style: { flex: 1 } }),
-        h('label', { style: S.chk },
-          h('input', { type: 'checkbox', style: S.cb, checked: st.dual, onChange: (e) => this.set('dual', e.target.checked, 'kc_sup_dual') }),
-          '双支援',
-        ),
+      /* 标题 */
+      h('div', { style: S.head },
+        h('span', { style: S.title }, '支援编成'),
+        h('span', { style: S.dim }, '母港 ' + nShips + ' 舰 / ' + nEquips + ' 装备 · HQ ' + (this.props.hq || '?')),
+        h('span', { style: S.dim }, '可用 ' + avail.ships + ' 舰 / ' + avail.items + ' 装备'),
       ),
 
-      h('div', { style: S.row },
-        h('span', { style: S.dim }, '排除：'),
+      /* 第一行：舰队排除 + 选项 */
+      h('div', { style: S.bar },
+        h('span', { style: S.lab }, '排除舰队'),
         [1, 2, 3, 4].map((n) => h('label', { key: n, style: S.chk },
           h('input', { type: 'checkbox', style: S.cb, checked: st.excludeFleets.indexOf(n) >= 0, onChange: () => this.toggleList('excludeFleets', n) }),
           '第' + n,
         )),
+        h('span', { style: S.sep }),
         h('label', { style: S.chk },
           h('input', { type: 'checkbox', style: S.cb, checked: st.shinyOnly, onChange: (e) => this.set('shinyOnly', e.target.checked, 'kc_sup_shiny') }),
           '只用闪',
         ),
+        h('label', { style: S.chk },
+          h('input', { type: 'checkbox', style: S.cb, checked: st.dual, onChange: (e) => this.set('dual', e.target.checked, 'kc_sup_dual') }),
+          '双支援',
+        ),
         st.dual
-          ? h('span', { style: { display: 'flex', gap: 10, alignItems: 'center' } },
-              h('span', { style: S.dim }, '装备优先：'),
+          ? h('span', { style: S.group },
+              h('span', { style: S.lab }, '装备优先'),
               h('label', { style: S.chk },
                 h('input', { type: 'radio', style: S.cb, checked: st.prio === 'boss', onChange: () => this.set('prio', 'boss', 'kc_sup_prio') }), '决战'),
               h('label', { style: S.chk },
@@ -353,67 +407,63 @@ class Panel extends React.Component {
           : null,
       ),
 
-      h('div', { style: S.row },
-        h('div', { style: S.field }, h('label', { style: S.lab }, '航向'),
-          h('select', { style: S.sel, value: st.eng, onChange: (e) => this.set('eng', e.target.value) },
-            h('option', { value: '1.2' }, 'T字有利'), h('option', { value: '1' }, '同航'),
-            h('option', { value: '0.8' }, '反航'), h('option', { value: '0.6' }, 'T字不利'))),
-        h('div', { style: S.field }, h('label', { style: S.lab }, '阵形'),
-          h('select', { style: S.sel, value: st.form, onChange: (e) => this.set('form', e.target.value) },
-            h('option', { value: '1' }, '单纵/联合'), h('option', { value: '0.8' }, '复纵'),
-            h('option', { value: '0.7' }, '轮形'), h('option', { value: '0.6' }, '梯形'), h('option', { value: '0.5' }, '警戒'))),
-        h('div', { style: S.field }, h('label', { style: S.lab }, '战术目标'),
-          h('select', { style: S.sel, value: st.goal, onChange: (e) => this.set('goal', e.target.value, 'kc_sup_goal') },
-            h('option', { value: 'kill' }, '击沉'), h('option', { value: 'heavy' }, '大破'), h('option', { value: 'medium' }, '中破'))),
-        h('div', { style: S.field }, h('label', { style: S.lab }, '优化'),
-          h('select', { style: S.sel, value: st.metric, onChange: (e) => this.set('metric', e.target.value, 'kc_sup_metric') },
-            h('option', { value: 'ratio' }, this.hasTarget() ? '费效比（收益/资源）' : '费效比（按攻击力）'),
-            h('option', { value: 'kill' }, this.hasTarget() ? '收益最大' : '攻击力最大'))),
-        h('div', { style: S.field }, h('label', { style: S.lab }, '编成'),
-          h('select', { style: S.sel, value: st.template, onChange: (e) => this.set('template', e.target.value, 'kc_sup_template') },
-            Object.keys(ENGINE ? ENGINE.templates : { free: {} }).map((k) => h('option', { key: k, value: k }, ENGINE ? ENGINE.templates[k].name : k)))),
-        h('div', { style: S.field }, h('label', { style: S.lab }, '最低等级'),
-          h('input', { type: 'number', style: S.inp, value: st.minLv, onChange: (e) => this.set('minLv', e.target.value) })),
-        h('div', { style: S.field }, h('label', { style: S.lab }, '目标攻击力'),
-          h('input', { type: 'number', style: S.inp, value: st.targetAtk, onChange: (e) => this.set('targetAtk', e.target.value) })),
+      /* 第二行：参数 */
+      h('div', { style: S.bar },
+        this.renderSelect('航向', st.eng, [['1.2', 'T字有利'], ['1', '同航'], ['0.8', '反航'], ['0.6', 'T字不利']], (v) => this.set('eng', v), 84),
+        this.renderSelect('阵形', st.form, [['1', '单纵/联合'], ['0.8', '复纵'], ['0.7', '轮形'], ['0.6', '梯形'], ['0.5', '警戒']], (v) => this.set('form', v), 88),
+        this.renderSelect('战术目标', st.goal, [['kill', '击沉'], ['heavy', '大破'], ['medium', '中破']], (v) => this.set('goal', v, 'kc_sup_goal'), 84),
+        this.renderSelect('优化', st.metric,
+          [['ratio', hasTarget ? '费效比' : '费效比（按攻击力）'], ['kill', hasTarget ? '收益最大' : '攻击力最大']],
+          (v) => this.set('metric', v, 'kc_sup_metric'), 130),
+        this.renderSelect('编成', st.template,
+          Object.keys(ENGINE ? ENGINE.templates : { free: { name: '自由' } }).map((k) => [k, ENGINE ? ENGINE.templates[k].name : k]),
+          (v) => this.set('template', v, 'kc_sup_template'), 190),
+        this.renderNum('最低等级', st.minLv, (v) => this.set('minLv', v), 64),
+        this.renderNum('目标攻击力', st.targetAtk, (v) => this.set('targetAtk', v), 76),
       ),
 
-      h('div', { style: S.row },
+      /* 第三行：目标 + 开始 */
+      h('div', { style: Object.assign({}, S.bar, { alignItems: 'flex-end' }) },
         st.dual
-          ? h('div', { style: { display: 'flex', gap: 14 } },
-              this.renderEnemySelect(st.enemyNight, (v) => this.set('enemyNight', v), '道中目标'),
-              this.renderEnemySelect(st.enemyBoss, (v) => this.set('enemyBoss', v), '决战目标'))
-          : this.renderEnemySelect(st.enemyBoss, (v) => this.set('enemyBoss', v), '目标'),
+          ? h('div', { style: { display: 'flex', gap: 12 } },
+              this.renderEnemy('道中目标', st.enemyNight, (v) => this.set('enemyNight', v)),
+              this.renderEnemy('决战目标', st.enemyBoss, (v) => this.set('enemyBoss', v)))
+          : this.renderEnemy('目标', st.enemyBoss, (v) => this.set('enemyBoss', v)),
         h('span', { style: { flex: 1 } }),
-        h('button', { style: st.busy ? Object.assign({}, S.btnPri, { opacity: 0.5 }) : S.btnPri, disabled: st.busy, onClick: this.run }, st.busy ? '计算中…' : '开始编成'),
+        h(Button, {
+          intent: 'primary',
+          icon: 'cog',
+          loading: st.busy,
+          onClick: this.run,
+          style: { minWidth: 104 },
+        }, st.busy ? '计算中' : '开始编成'),
       ),
 
-      h('div', { style: Object.assign({}, S.dim, { margin: '4px 0' }) }, st.msg),
-      st.result ? h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0' } },
-        h('span', { style: { fontSize: 11.5, color: '#a0aec0' } }, '导出：'),
-        h('button', { style: S.btn, onClick: () => this.exportPredeck('noro6') }, 'noro6 链接'),
-        h('button', { style: S.btn, onClick: () => this.exportPredeck('jervis') }, 'jervis 链接'),
-        h('button', { style: S.btn, onClick: () => this.copyText(this.buildPredeck(), 'predeck JSON') }, '原始 JSON'),
+      /* 状态 */
+      h('div', { style: S.msg }, st.msg),
+      st.msg && st.msg.indexOf('引擎加载失败') >= 0 ? h('div', { style: S.err }, '数据和求解器没加载起来，插件不可用。') : null,
+
+      /* 结果 */
+      res ? h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, margin: '2px 0 6px' } },
+        h('span', { style: S.lab }, '导出'),
+        h(Button, { small: true, icon: 'duplicate', onClick: () => this.exportPredeck('noro6') }, 'noro6 链接'),
+        h(Button, { small: true, icon: 'duplicate', onClick: () => this.exportPredeck('jervis') }, 'jervis 链接'),
+        h(Button, { small: true, icon: 'code', onClick: () => this.copyText(this.buildPredeck(), 'predeck JSON') }, '原始 JSON'),
+        h('span', { style: Object.assign({}, S.lab, { marginLeft: 8 }) },
+          hasTarget
+            ? '口径：按' + (GOAL_NAME[st.goal] || '击沉') + '概率，' + (st.metric === 'ratio' ? '收益÷资源' : '收益最大')
+            : '口径：未选目标，收益按有效攻击力'),
       ) : null,
-      st.result ? h('div', { style: { fontSize: 11.5, color: '#a0aec0' } },
-        this.hasTarget()
-          ? '口径：按目标算' + ({ kill: '击沉', heavy: '大破', medium: '中破' }[st.goal] || '击沉') + '概率，' + (st.metric === 'ratio' ? '优化 收益÷资源' : '优化 收益最大')
-          : '口径：未选目标 → 收益按「有效攻击力」算，' + (st.metric === 'ratio' ? '优化 攻击力÷资源' : '优化 攻击力最大'),
-      ) : null,
-      st.msg && st.msg.indexOf('✓') >= 0 ? null : null,
 
       res && res.dual
         ? h('div', null,
-            h('h3', { style: S.h3 }, '道中支援' + (st.prio === 'night' ? '（优先分配装备）' : '')),
-            this.renderTable(res.night),
-            h('h3', { style: S.h3 }, '决战支援' + (st.prio === 'boss' ? '（优先分配装备）' : '')),
-            this.renderTable(res.boss),
+            this.renderFleet('道中支援', res.night, st.prio === 'night' ? '优先分配装备' : ''),
+            this.renderFleet('决战支援', res.boss, st.prio === 'boss' ? '优先分配装备' : ''),
           )
-        : res && res.single ? this.renderTable(res.single) : null,
+        : res && res.single ? this.renderFleet('支援编成', res.single, '') : null,
 
-      h('div', { style: Object.assign({}, S.dim, { marginTop: 10, lineHeight: 1.8 }) },
-        '数值取 Lv99 满值；命中按正常疲劳（闪会更高）；支援发动率不计；敌方阵形未建模（回避按 ×1.0、无警戒阵 debuff）。',
-      ),
+      h('div', { style: Object.assign({}, S.dim, { marginTop: 8, lineHeight: 1.7 }) },
+        '数值取 Lv99 满值 · 命中按正常疲劳（闪会更高）· 支援发动率不计 · 敌方阵形未建模 · 未补给舰与陆航占用装备已排除'),
     )
   }
 }
