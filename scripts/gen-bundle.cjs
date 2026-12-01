@@ -60,13 +60,18 @@ const counts = {
 }
 
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+const now = new Date()
+const pad = (n) => String(n).padStart(2, '0')
+const dataVersion = now.getFullYear() + '.' + pad(now.getMonth() + 1) + '.' + pad(now.getDate())
 const manifest = {
   version: pkg.version,
-  builtAt: new Date().toISOString(),
+  dataVersion,
+  builtAt: now.toISOString(),
   counts,
 }
 fs.writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8')
 
 console.log('生成完成')
 console.log('  条数：', JSON.stringify(counts))
+console.log('  数据版本：' + dataVersion)
 console.log('  bundle: ' + Math.round(fs.statSync(path.join(outDir, 'data-bundle.js')).size / 1024) + ' KB')

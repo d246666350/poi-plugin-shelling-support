@@ -1,6 +1,7 @@
 {
   "version": "0.2.0",
-  "builtAt": "2026-12-01T02:46:46.013Z",
+  "dataVersion": "2026.12.01",
+  "builtAt": "2026-12-01T02:57:25.277Z",
   "counts": {
     "ships": 870,
     "gear": 742,

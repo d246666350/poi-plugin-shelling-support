@@ -83,6 +83,15 @@ const S = {
   sel: { border: '1px solid ' + C.line, borderRadius: 3, background: C.surface, color: 'inherit', fontSize: 11.5, padding: 2 },
 }
 
+function fmtTime (iso) {
+  if (!iso) return ''
+  try {
+    const d = new Date(iso)
+    const p = (n) => String(n).padStart(2, '0')
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())
+  } catch (e) { return '' }
+}
+
 function ls (k, d) {
   try { const v = window.localStorage.getItem(k); return v ? JSON.parse(v) : d } catch (e) { return d }
 }
@@ -918,6 +927,29 @@ class Panel extends React.Component {
     } catch (e) { return null }
   }
 
+  /** 当前生效的数据清单：覆盖包优先，其次内置 data/manifest.json */
+  readManifest () {
+    try {
+      const fs = require('fs')
+      const path = require('path')
+      const dir = this.pluginDir()
+      if (!dir) return null
+      const over = path.join(dir, 'lib', 'data-override.json')
+      if (fs.existsSync(over)) {
+        const m = JSON.parse(fs.readFileSync(over, 'utf8'))
+        m.source = '覆盖包'
+        return m
+      }
+      const local = path.join(dir, 'data', 'manifest.json')
+      if (fs.existsSync(local)) {
+        const m = JSON.parse(fs.readFileSync(local, 'utf8'))
+        m.source = '内置'
+        return m
+      }
+    } catch (e) {}
+    return null
+  }
+
   builtinInfo () {
     const c = {
       舰娘: (window.KC_SHIPS || []).length,
@@ -927,7 +959,7 @@ class Panel extends React.Component {
       改修表: (window.KC_IMPROVE || []).length,
     }
     const ov = this.readOverride()
-    return { counts: c, override: ov }
+    return { counts: c, override: ov, manifest: this.readManifest() }
   }
 
   /** 从 github 拉 manifest */
@@ -954,7 +986,10 @@ class Panel extends React.Component {
           this.setState({
             dataCheck: {
               manifest: m,
-              text: diff.length ? '有更新：' + diff.join('，') : '已是最新（条数一致）',
+              remote: m,
+              text: (m.dataVersion && mf && m.dataVersion === mf.dataVersion && !diff.length)
+                ? '已是最新（' + m.dataVersion + '）'
+                : (diff.length ? '有更新：' + diff.join('，') : '远端 ' + (m.dataVersion || '') + '，条数一致'),
             },
           })
         } catch (e) { this.setState({ dataCheck: { text: '解析失败：' + e.message } }) }
@@ -981,10 +1016,25 @@ class Panel extends React.Component {
           const buf = Buffer.concat(chunks)
           if (buf.length < 10000) throw new Error('文件太小，可能不是数据包')
           fs.writeFileSync(target, buf)
-          this.setState({
-            dataInfo: this.builtinInfo(),
-            dataCheck: { text: '已写入 ' + Math.round(buf.length / 1024) + ' KB，重启 poi 生效' },
-          })
+          // 顺带存一份 manifest，数据页据此显示版本
+          try {
+            const mUrl = 'https://raw.githubusercontent.com/d246666350/poi-plugin-shelling-support/main/data/manifest.json'
+            https.get(mUrl + '?t=' + Date.now(), { headers: { 'User-Agent': 'poi-plugin' } }, (mr) => {
+              let mb = ''
+              mr.on('data', (d) => { mb += d })
+              mr.on('end', () => {
+                try { fs.writeFileSync(target.replace(/data-override\.js$/, 'data-override.json'), mb) } catch (e) {}
+                this.setState({
+                  dataInfo: this.builtinInfo(),
+                  dataCheck: { text: '已写入 ' + Math.round(buf.length / 1024) + ' KB，重启 poi 生效' },
+                })
+              })
+            }).on('error', () => {
+              this.setState({ dataInfo: this.builtinInfo(), dataCheck: { text: '数据已写入，但清单没存下来' } })
+            })
+          } catch (e) {
+            this.setState({ dataInfo: this.builtinInfo(), dataCheck: { text: '已写入，重启 poi 生效' } })
+          }
         } catch (e) { this.setState({ dataCheck: { text: '写入失败：' + e.message } }) }
       })
     })
@@ -997,6 +1047,8 @@ class Panel extends React.Component {
       const fs = require('fs')
       const p = this.overridePath()
       if (p && fs.existsSync(p)) fs.unlinkSync(p)
+      const pj = p ? p.replace(/data-override\.js$/, 'data-override.json') : ''
+      if (pj && fs.existsSync(pj)) fs.unlinkSync(pj)
       this.setState({ dataInfo: this.builtinInfo(), dataCheck: { text: '已删除覆盖包，重启 poi 恢复内置数据' } })
     } catch (e) { this.setState({ dataCheck: { text: '删除失败：' + e.message } }) }
   }
@@ -1005,6 +1057,7 @@ class Panel extends React.Component {
     const st = this.state
     const info = st.dataInfo || this.builtinInfo()
     const c = info.counts
+    const mf = info.manifest
     const ov = info.override
     const dk = st.dataCheck || {}
 
@@ -1022,8 +1075,13 @@ class Panel extends React.Component {
       ),
       h('div', { style: S.card },
         h('div', { style: S.cardHead },
-          h('span', { style: S.cardTitle }, '内置数据'),
-          h('span', { style: S.stat }, ov ? '正在使用覆盖包' : '使用插件自带数据'),
+          h('span', { style: S.cardTitle }, '当前数据'),
+          h('span', { style: Object.assign({}, S.stat, { fontWeight: 600 }) },
+            mf ? (mf.dataVersion || mf.version || '未知版本') : '未知版本'),
+          h('span', { style: S.stat }, mf ? ('生成于 ' + fmtTime(mf.builtAt)) : ''),
+          h('span', { style: { flex: 1 } }),
+          h('span', { style: Object.assign({}, S.stat, { color: mf && mf.source === '覆盖包' ? '#2f9e44' : '' }) },
+            mf ? (mf.source === '覆盖包' ? '覆盖包（已更新）' : '插件自带') : ''),
         ),
         h('table', { style: S.tbl },
           h('tbody', null,
@@ -1032,7 +1090,7 @@ class Panel extends React.Component {
             row('蓝字规则', c['蓝字规则'] + ' 条'),
             row('深海栖舰', c['深海栖舰'] + ' 艘'),
             row('改修表', c['改修表'] + ' 条'),
-            row('生成时间', (window.KC_DATA_BUILT || '内置数据（随插件打包）')),
+            row('远端最新', dk.remote ? ((dk.remote.dataVersion || '') + ' · ' + fmtTime(dk.remote.builtAt)) : '点「检查更新」查询'),
           )),
       ),
       ov ? h('div', { style: S.card },
