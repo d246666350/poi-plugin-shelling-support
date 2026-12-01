@@ -405,7 +405,7 @@ class Panel extends React.Component {
   /** 表格里的小头像 */
   thumb (shipId, h2, w2) {
     if (PoiAvatar) {
-      try { return h(PoiAvatar, { mstId: shipId, height: h2 || 44 }) } catch (e) {}
+      try { return h(PoiAvatar, { mstId: shipId, height: h2 || 88 }) } catch (e) {}
     }
     const url = shipImgUrl(shipId, this.serverIp(), this.shipVersion(shipId), 'card')
     if (!url) return null
@@ -455,7 +455,7 @@ class Panel extends React.Component {
       ),
       h('table', { style: S.tbl },
         h('colgroup', null,
-          [126, 46, 46, 46, 56, 56, 56, 320].map((w, i) => h('col', { key: i, style: { width: w } })),
+          [200, 46, 46, 46, 56, 56, 56, 320].map((w, i) => h('col', { key: i, style: { width: w } })),
           h('col')),
         h('thead', null,
           h('tr', null,
@@ -655,7 +655,7 @@ class Panel extends React.Component {
               style: {
                 border: on ? '2px solid #e03131' : '1px solid ' + C.line,
                 background: on ? 'rgba(224,49,49,.14)' : C.surface,
-                borderRadius: 4, padding: isShip ? 0 : '5px 7px', cursor: 'pointer',
+                borderRadius: 4, padding: 0, cursor: 'pointer',
                 lineHeight: 1.35, overflow: 'hidden', position: 'relative',
                 minHeight: isShip ? 112 : 42, color: 'inherit',
                 display: 'flex', flexDirection: isShip ? 'column' : 'row',
@@ -671,7 +671,7 @@ class Panel extends React.Component {
                     draggable: false,
                     style: isShip
                       ? { width: '100%', height: 84, objectFit: 'contain', objectPosition: 'center bottom', display: 'block', background: C.surface2 }
-                      : { width: 42, height: 42, objectFit: 'contain', flexShrink: 0 },
+                      : { width: 52, height: 52, objectFit: 'contain', flexShrink: 0, display: 'block' },
                     onError: (ev) => {
                       if (isShip && !ev.target.dataset.fallback) {
                         ev.target.dataset.fallback = '1'
@@ -681,7 +681,7 @@ class Panel extends React.Component {
                       ev.target.style.display = 'none'
                     },
                   }) : null,
-              h('div', { style: { padding: isShip ? '4px 7px 5px' : 0, display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 } },
+              h('div', { style: { padding: isShip ? '4px 7px 5px' : '0 10px', display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: 1 } },
                 h('span', { style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12 } }, e.name),
                 isShip
                   ? h('span', { style: Object.assign({}, S.dim, { flexShrink: 0 }) }, 'Lv' + e.lv)
@@ -792,7 +792,7 @@ class Panel extends React.Component {
             h('td', { style: Object.assign({}, S.td, S.tdL, { opacity: 0.6 }) }, i + 1),
             h('td', { style: Object.assign({}, S.td, S.tdL) },
               h('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
-                this.thumb(r.ship[0], 40),
+                this.thumb(r.ship[0], 64),
                 h('span', null, r.ship[1], h('span', { style: S.dim }, ' Lv' + ((r.inst && r.inst.lv) || 99))))),
             h('td', { style: S.td }, r.attack),
             h('td', { style: S.td }, r.hitRate.toFixed(0) + '%'),
@@ -830,7 +830,7 @@ class Panel extends React.Component {
       h('div', { style: S.msg }, st.msg),
       adv && !adv.error ? h('div', { style: S.card },
         h('div', { style: S.cardHead },
-          this.thumb(adv.ship[0], 46),
+          this.thumb(adv.ship[0], 72),
           h('span', { style: S.cardTitle }, adv.ship[1]),
           h('span', { style: S.stat }, '当前配装 ' + (GOAL_NAME[st.goal] || '击沉') + ' ' + adv.baseValue.toFixed(1) + '%'),
           h('span', { style: S.stat }, '攻击 ' + adv.base.attack + ' · 命中 ' + adv.base.hitRate.toFixed(0) + '%'),
