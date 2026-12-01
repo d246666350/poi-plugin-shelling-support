@@ -12,11 +12,9 @@
    ```
 2. **确认 `app/` 是最新的**：网页版改过之后要重新复制
    ```powershell
-   $src = "D:\deepseekworkzone\test\projects\kancolle-support"
-   $app = "D:\deepseekworkzone\test\plugins\poi-plugin-shelling-support\app"
-   @("index.html","data.js","data-ships.js","data-gear.js","data-improve.js","data-enemy.js",
-     "data-bonus.js","data-meta.js","data-equip.js","data-rank.js","equip.js","solver.js") |
-     ForEach-Object { Copy-Item (Join-Path $src $_) (Join-Path $app $_) -Force }
+   python tools/fetch_sources.py
+   python tools/build_data.py
+   node scripts/gen-bundle.cjs
    ```
 3. **本地装一遍验证**（见下），确认 poi 里能打开、能获取数据。
 
