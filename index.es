@@ -63,7 +63,15 @@ class Panel extends React.Component {
   }
 
   componentDidMount () {
-    if (!ENGINE) this.setState({ msg: '引擎加载失败：' + LOAD_ERR })
+    if (!ENGINE) { this.setState({ msg: '引擎加载失败：' + LOAD_ERR }); return }
+    // 恢复上次结果（poi 切面板会卸载组件，不能每次都重算 6 秒）
+    const saved = ls('kc_sup_last', null)
+    if (saved && saved.result && saved.at) {
+      this.setState({
+        result: saved.result,
+        msg: '上次结果（' + new Date(saved.at).toLocaleTimeString() + '），要最新就重新点开始编成',
+      })
+    }
   }
 
   toggleList (key, val) {
@@ -101,9 +109,19 @@ class Panel extends React.Component {
       if (s.api_slot_ex > 0) busyItems[s.api_slot_ex] = true
     })
 
+    // 陆航（基地航空队）占用的装备实例
+    const airbaseItems = {}
+    ;(this.props.airbase || []).forEach((ab) => {
+      (ab.api_plane_info || []).forEach((p) => {
+        if (p && p.api_slotid > 0) airbaseItems[p.api_slotid] = true
+      })
+    })
+
+    // 未补给（燃料或弹药为 0）的舰娘不能参与支援（kcwiki「未補給の艦娘は支援艦隊に参加できない」）
     const fleet = Object.keys(ships).map((key) => {
       const s = ships[key]
       if (!s) return null
+      if ((s.api_fuel || 0) <= 0 || (s.api_bull || 0) <= 0) return null
       return {
         id: s.api_ship_id,
         lv: s.api_lv,
@@ -115,7 +133,7 @@ class Panel extends React.Component {
     }).filter(Boolean)
 
     const items = Object.keys(equips).map((key) => {
-      if (busyItems[key]) return null
+      if (busyItems[key] || airbaseItems[key]) return null
       const e = equips[key]
       if (!e) return null
       return { id: e.api_slotitem_id, lv: e.api_level || 0 }
@@ -161,7 +179,11 @@ class Panel extends React.Component {
           }
           const res = ENGINE.buildDual(params)
           if (res.error) this.setState({ busy: false, msg: res.error })
-          else this.setState({ busy: false, msg: '完成', result: { dual: true, night: res.night, boss: res.boss } })
+          else {
+            const result = { dual: true, night: res.night, boss: res.boss }
+            save('kc_sup_last', { at: Date.now(), result })
+            this.setState({ busy: false, msg: '完成', result })
+          }
         } else {
           const res = ENGINE.buildFleet(Object.assign({}, base, {
             enemy: enemyOf(st.enemyBoss),
@@ -170,7 +192,11 @@ class Panel extends React.Component {
             templateSlots: st.template === 'free' ? null : (ENGINE.templates[st.template] || {}).slots,
           }))
           if (res.error) this.setState({ busy: false, msg: res.error })
-          else this.setState({ busy: false, msg: '完成', result: { dual: false, single: res } })
+          else {
+            const result = { dual: false, single: res }
+            save('kc_sup_last', { at: Date.now(), result })
+            this.setState({ busy: false, msg: '完成', result })
+          }
         }
       } catch (e) {
         this.setState({ busy: false, msg: '计算失败：' + e.message })
@@ -192,6 +218,7 @@ class Panel extends React.Component {
         h('span', { style: S.dim }, '　期望击沉 ' + (killSum / 100).toFixed(2) + '　目标击沉率 ' + ((1 - survive) * 100).toFixed(1) + '%'),
         h('span', { style: S.dim }, '　资源 ' + res.fuel + ' / ' + res.ammo + '　费效比 ' + (res.total / Math.max(1, res.cost)).toFixed(4)),
       ),
+      h('div', { style: { overflowX: 'auto' } },
       h('table', { style: S.tbl },
         h('thead', null, h('tr', null,
           ['舰', '攻击', '命中', '暴击', '击沉', '大破', '中破', '燃料', '弹药', '配装'].map((t) => h('th', { key: t, style: S.th }, t)),
@@ -211,8 +238,16 @@ class Panel extends React.Component {
             return (sl.slot === '補強' ? '[补]' : '') + (g ? g[1] : '#' + sl.id) + (sl.star ? '★' + sl.star : '')
           }).join(' / ')),
         ))),
-      ),
+      )),
     )
+  }
+
+  /** 当前排除设置下的可用数量 */
+  availText () {
+    try {
+      const { fleet, items } = this.buildInput()
+      return '　可用 ' + fleet.length + ' 舰 / ' + items.length + ' 件装备'
+    } catch (e) { return '' }
   }
 
   renderEnemySelect (value, onChange, label) {
@@ -234,7 +269,7 @@ class Panel extends React.Component {
     return h('div', { style: S.wrap },
       h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' } },
         h('span', { style: { fontSize: 14, fontWeight: 600 } }, '支援编成'),
-        h('span', { style: S.dim }, '母港 ' + nShips + ' 舰 / ' + nEquips + ' 装备 · HQ ' + (this.props.hq || '?')),
+        h('span', { style: S.dim }, '母港 ' + nShips + ' 舰 / ' + nEquips + ' 装备 · HQ ' + (this.props.hq || '?') + this.availText()),
         h('span', { style: { flex: 1 } }),
         h('label', { style: S.chk },
           h('input', { type: 'checkbox', style: S.cb, checked: st.dual, onChange: (e) => this.set('dual', e.target.checked, 'kc_sup_dual') }),
@@ -323,4 +358,5 @@ export const reactClass = connect((state) => ({
   ships: state.info.ships,
   equips: state.info.equips,
   fleets: state.info.fleets,
+  airbase: state.info.airbase,
 }))(Panel)
