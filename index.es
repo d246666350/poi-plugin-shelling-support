@@ -13,48 +13,50 @@ try {
   LOAD_ERR = e.message
 }
 
-/* ── 配色：跟着 poi 的浅色主题走，中性灰蓝 ── */
+/* ── 配色：半透明中性色，深浅主题都能融入（poi 可能用深色主题） ── */
+const A = (alpha) => 'rgba(128,128,128,' + alpha + ')'
 const C = {
-  line: '#d8dbe0',
-  lineSoft: '#e8ebef',
-  text: '#1c2127',
-  dim: '#5f6b7c',
-  bg: '#ffffff',
-  bgSoft: '#f6f7f9',
-  accent: '#215db0',
-  ok: '#1c6e42',
-  bad: '#a82a2a',
+  line: A(0.28),        // 边框
+  lineSoft: A(0.16),    // 表格分隔线
+  surface: A(0.07),     // 工具条 / 卡片底
+  surface2: A(0.12),    // 卡片头
+  dim: A(0.65),
+  ok: '#2f9e44',
+  bad: '#e03131',
 }
 
 const S = {
-  wrap: { padding: '10px 12px 18px', fontSize: 12.5, color: C.text, height: '100%', overflowY: 'auto', boxSizing: 'border-box' },
+  wrap: { padding: '10px 12px 18px', fontSize: 12.5, height: '100%', overflowY: 'auto', boxSizing: 'border-box' },
   head: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 8 },
   title: { fontSize: 14, fontWeight: 600 },
-  dim: { color: C.dim, fontSize: 11.5 },
+  dim: { opacity: 0.65, fontSize: 11.5 },
   bar: {
     display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-    padding: '7px 10px', background: C.bgSoft, border: '1px solid ' + C.line,
+    padding: '7px 10px', background: C.surface, border: '1px solid ' + C.line,
     borderRadius: 4, marginBottom: 8,
   },
   group: { display: 'flex', alignItems: 'center', gap: 8 },
   sep: { width: 1, height: 16, background: C.line },
-  field: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 70 },
-  lab: { fontSize: 11, color: C.dim, lineHeight: '14px' },
-  chk: { display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, lineHeight: '18px', cursor: 'pointer', margin: 0, whiteSpace: 'nowrap' },
-  cb: { margin: 0, width: 13, height: 13, flexShrink: 0 },
-  card: { border: '1px solid ' + C.line, borderRadius: 4, background: C.bg, marginBottom: 10, overflow: 'hidden' },
-  cardHead: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '6px 10px', background: C.bgSoft, borderBottom: '1px solid ' + C.line },
+  field: { display: 'flex', flexDirection: 'column', gap: 3, minWidth: 70 },
+  lab: { fontSize: 11, opacity: 0.65, lineHeight: '15px' },
+  chk: {
+    display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12,
+    lineHeight: '18px', height: 18, cursor: 'pointer', margin: 0, whiteSpace: 'nowrap',
+  },
+  cb: { margin: 0, padding: 0, width: 14, height: 14, flexShrink: 0, position: 'relative', top: 0, verticalAlign: 'middle' },
+  card: { border: '1px solid ' + C.line, borderRadius: 4, marginBottom: 10, overflow: 'hidden' },
+  cardHead: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '6px 10px', background: C.surface2, borderBottom: '1px solid ' + C.line },
   cardTitle: { fontSize: 13, fontWeight: 600 },
-  stat: { fontSize: 11.5, color: C.dim },
-  statNum: { fontWeight: 600, color: C.text },
-  tbl: { width: '100%', borderCollapse: 'collapse', fontSize: 11.5 },
-  th: { textAlign: 'right', padding: '4px 6px', color: C.dim, fontWeight: 500, borderBottom: '1px solid ' + C.line, whiteSpace: 'nowrap', background: C.bg },
+  stat: { fontSize: 11.5, opacity: 0.8 },
+  statNum: { fontWeight: 600, opacity: 1 },
+  tbl: { width: '100%', borderCollapse: 'collapse', fontSize: 11.5, tableLayout: 'fixed' },
+  th: { textAlign: 'right', padding: '4px 6px', opacity: 0.7, fontWeight: 500, borderBottom: '1px solid ' + C.line, whiteSpace: 'nowrap' },
   thL: { textAlign: 'left' },
-  td: { textAlign: 'right', padding: '3px 6px', borderBottom: '1px solid ' + C.lineSoft, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
+  td: { textAlign: 'right', padding: '3px 6px', borderBottom: '1px solid ' + C.lineSoft, fontVariantNumeric: 'tabular-nums' },
   tdL: { textAlign: 'left' },
-  gear: { display: 'inline-block', padding: '0 5px', margin: '1px 3px 1px 0', border: '1px solid ' + C.line, borderRadius: 3, background: C.bgSoft, fontSize: 11, whiteSpace: 'nowrap' },
+  gear: { display: 'inline-block', padding: '0 5px', margin: '1px 3px 1px 0', border: '1px solid ' + C.line, borderRadius: 3, fontSize: 11, whiteSpace: 'nowrap', background: C.surface },
   err: { color: C.bad, fontSize: 12 },
-  msg: { fontSize: 11.5, color: C.dim, margin: '6px 0 4px', minHeight: 16 },
+  msg: { fontSize: 11.5, opacity: 0.7, margin: '6px 0 4px', minHeight: 16 },
 }
 
 function ls (k, d) {
@@ -71,6 +73,8 @@ class Panel extends React.Component {
     this.state = {
       excludeFleets: ls('kc_sup_exclude', [1]),
       shinyOnly: ls('kc_sup_shiny', false),
+      shinyNight: ls('kc_sup_shiny_night', false),
+      shinyBoss: ls('kc_sup_shiny_boss', false),
       dual: ls('kc_sup_dual', false),
       prio: ls('kc_sup_prio', 'boss'),
       eng: '1', form: '1',
@@ -200,7 +204,6 @@ class Panel extends React.Component {
           exShip: {},
           exGear: {},
           timeBudgetMs: 6000,
-          shinyOnly: st.shinyOnly,
         }
         const enemyOf = (id) => (id ? ENGINE.enemyById(+id) : null)
 
@@ -208,8 +211,8 @@ class Panel extends React.Component {
           const res = ENGINE.buildDual({
             prio: st.prio,
             invList: items,
-            night: Object.assign({}, base, { enemy: enemyOf(st.enemyNight), invList: items }),
-            boss: Object.assign({}, base, { enemy: enemyOf(st.enemyBoss), invList: items }),
+            night: Object.assign({}, base, { enemy: enemyOf(st.enemyNight), invList: items, shinyOnly: st.shinyNight }),
+            boss: Object.assign({}, base, { enemy: enemyOf(st.enemyBoss), invList: items, shinyOnly: st.shinyBoss }),
           })
           if (res.error) this.setState({ busy: false, msg: res.error })
           else {
@@ -219,6 +222,7 @@ class Panel extends React.Component {
           }
         } else {
           const res = ENGINE.buildFleet(Object.assign({}, base, {
+            shinyOnly: st.shinyOnly,
             enemy: enemyOf(st.enemyBoss),
             invList: items,
             template: st.template === 'free' ? null : st.template,
@@ -306,7 +310,7 @@ class Panel extends React.Component {
       h('span', { style: S.lab }, label),
       h('input', {
         type: 'number', value, onChange: (e) => onChange(e.target.value),
-        style: { width: '100%', boxSizing: 'border-box', padding: '3px 5px', fontSize: 12, border: '1px solid ' + C.line, borderRadius: 3, color: C.text, background: C.bg },
+        style: { width: '100%', boxSizing: 'border-box', padding: '3px 5px', fontSize: 12, border: '1px solid ' + C.line, borderRadius: 3, color: 'inherit', background: C.surface },
       }),
     )
   }
@@ -339,6 +343,15 @@ class Panel extends React.Component {
         h('span', { style: S.stat }, '费效比 ', h('b', { style: S.statNum }, ratio.toFixed(3))),
       ),
       h('table', { style: S.tbl },
+        h('colgroup', null,
+          h('col', { style: { width: 116 } }),
+          h('col', { style: { width: 46 } }),
+          h('col', { style: { width: 46 } }),
+          h('col', { style: { width: 46 } }),
+          h('col', { style: { width: 56 } }),
+          h('col', { style: { width: 56 } }),
+          h('col', { style: { width: 56 } }),
+        ),
         h('thead', null, h('tr', null,
           ['舰娘', '攻击', '命中', '暴击', '击沉', '大破', '中破', '配装'].map((t, i) =>
             h('th', { key: t, style: Object.assign({}, S.th, i === 0 || i === 7 ? S.thL : {}) }, t)),
@@ -353,7 +366,7 @@ class Panel extends React.Component {
           h('td', { style: Object.assign({}, S.td, { color: r.ev.kill >= 50 ? C.ok : C.text, fontWeight: r.ev.kill >= 50 ? 600 : 400 }) }, r.ev.kill ? r.ev.kill.toFixed(1) + '%' : '—'),
           h('td', { style: S.td }, r.ev.heavy ? r.ev.heavy.toFixed(1) + '%' : '—'),
           h('td', { style: S.td }, r.ev.medium ? r.ev.medium.toFixed(1) + '%' : '—'),
-          h('td', { style: Object.assign({}, S.td, S.tdL, { whiteSpace: 'normal' }) },
+          h('td', { style: Object.assign({}, S.td, S.tdL, { whiteSpace: 'normal', overflowWrap: 'anywhere' }) },
             r.plan.slots.filter((sl) => sl.id).map((sl, k) => {
               const g = ENGINE.gearById(sl.id)
               return h('span', { key: k, style: S.gear },
@@ -385,24 +398,34 @@ class Panel extends React.Component {
         h('span', { style: S.lab }, '排除舰队'),
         [1, 2, 3, 4].map((n) => h('label', { key: n, style: S.chk },
           h('input', { type: 'checkbox', style: S.cb, checked: st.excludeFleets.indexOf(n) >= 0, onChange: () => this.toggleList('excludeFleets', n) }),
-          '第' + n,
+          h('span', null, '第' + n),
         )),
         h('span', { style: S.sep }),
-        h('label', { style: S.chk },
-          h('input', { type: 'checkbox', style: S.cb, checked: st.shinyOnly, onChange: (e) => this.set('shinyOnly', e.target.checked, 'kc_sup_shiny') }),
-          '只用闪',
-        ),
+        st.dual
+          ? h('span', { style: S.group },
+              h('span', { style: S.lab }, '只用闪'),
+              h('label', { style: S.chk },
+                h('input', { type: 'checkbox', style: S.cb, checked: st.shinyNight, onChange: (e) => this.set('shinyNight', e.target.checked, 'kc_sup_shiny_night') }),
+                h('span', null, '道中')),
+              h('label', { style: S.chk },
+                h('input', { type: 'checkbox', style: S.cb, checked: st.shinyBoss, onChange: (e) => this.set('shinyBoss', e.target.checked, 'kc_sup_shiny_boss') }),
+                h('span', null, '决战')),
+            )
+          : h('label', { style: S.chk },
+              h('input', { type: 'checkbox', style: S.cb, checked: st.shinyOnly, onChange: (e) => this.set('shinyOnly', e.target.checked, 'kc_sup_shiny') }),
+              h('span', null, '只用闪'),
+            ),
         h('label', { style: S.chk },
           h('input', { type: 'checkbox', style: S.cb, checked: st.dual, onChange: (e) => this.set('dual', e.target.checked, 'kc_sup_dual') }),
-          '双支援',
+          h('span', null, '双支援'),
         ),
         st.dual
           ? h('span', { style: S.group },
               h('span', { style: S.lab }, '装备优先'),
               h('label', { style: S.chk },
-                h('input', { type: 'radio', style: S.cb, checked: st.prio === 'boss', onChange: () => this.set('prio', 'boss', 'kc_sup_prio') }), '决战'),
+                h('input', { type: 'radio', style: S.cb, checked: st.prio === 'boss', onChange: () => this.set('prio', 'boss', 'kc_sup_prio') }), h('span', null, '决战')),
               h('label', { style: S.chk },
-                h('input', { type: 'radio', style: S.cb, checked: st.prio === 'night', onChange: () => this.set('prio', 'night', 'kc_sup_prio') }), '道中'),
+                h('input', { type: 'radio', style: S.cb, checked: st.prio === 'night', onChange: () => this.set('prio', 'night', 'kc_sup_prio') }), h('span', null, '道中')),
             )
           : null,
       ),
