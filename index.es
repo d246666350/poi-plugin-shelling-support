@@ -353,7 +353,7 @@ class Panel extends React.Component {
           invList: items,
           shinyOnly: st.dual ? (st.shinyNight || st.shinyBoss) : st.shinyOnly,
           enemy: this.enemyOf(st.enemyBoss || st.enemyNight),
-          limit: 60,
+          limit: 0,
         }))
         this.setState({ busy: false, msg: '排行完成 · ' + rows.length + ' 艘', rank: rows })
       } catch (e) { this.setState({ busy: false, msg: '排行失败：' + e.message }) }
@@ -822,7 +822,8 @@ class Panel extends React.Component {
         if (!map[k]) map[k] = { name: k, stype: r.stype, rows: [] }
         map[k].rows.push(r)
       })
-      groups = Object.keys(map).map((k) => map[k])
+      var KEEP = ['战舰 · 航战', '重巡 · 航巡', '空母 · 轻母', '駆逐艦']
+      groups = Object.keys(map).map((k) => map[k]).filter(function (g) { return KEEP.indexOf(g.name) >= 0 })
       groups.forEach((g) => g.rows.sort((a, b) => (st.metric === 'kill' ? b.value - a.value : b.ratio - a.ratio)))
       const ORDER = ['战舰 · 航战', '重巡 · 航巡', '空母 · 轻母']
       groups.sort((a, b) => {
@@ -904,8 +905,9 @@ class Panel extends React.Component {
           ))
         : h('div', { style: S.dim }, '点「刷新排行」算出各舰种的支援价值与推荐配装。'),
       h('div', { style: Object.assign({}, S.dim, { marginTop: 8, lineHeight: 1.8 }) },
-        '每个舰种最多列前 ' + PER_GROUP + ' 艘；「推荐配装」是该舰在本页参数下的最优方案。',
-        '培养优先级看「费效比」与「击沉」两列。'),
+        '只列四个有用的舰种：战舰·航战 / 重巡·航巡 / 空母·轻母 / 驱逐。',
+        '轻巡、海防、潜水等火力打不穿重甲，支援里只起凑数作用，不列。',
+        '每个舰种最多列前 ' + PER_GROUP + ' 艘，「推荐配装」是该舰在本页参数下的最优方案。'),
     )
   }
 
