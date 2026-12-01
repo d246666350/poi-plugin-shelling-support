@@ -5,3 +5,4 @@
 tools/.cache/
 tools/__pycache__/
 lib/_build_log.txt
+*.tgz
