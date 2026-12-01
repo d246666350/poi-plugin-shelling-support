@@ -344,7 +344,7 @@ class Panel extends React.Component {
       ),
       h('table', { style: S.tbl },
         h('colgroup', null,
-          h('col', { style: { width: 116 } }),
+          h('col', { style: { width: 128 } }),
           h('col', { style: { width: 46 } }),
           h('col', { style: { width: 46 } }),
           h('col', { style: { width: 46 } }),
@@ -366,12 +366,22 @@ class Panel extends React.Component {
           h('td', { style: Object.assign({}, S.td, { color: r.ev.kill >= 50 ? C.ok : C.text, fontWeight: r.ev.kill >= 50 ? 600 : 400 }) }, r.ev.kill ? r.ev.kill.toFixed(1) + '%' : '—'),
           h('td', { style: S.td }, r.ev.heavy ? r.ev.heavy.toFixed(1) + '%' : '—'),
           h('td', { style: S.td }, r.ev.medium ? r.ev.medium.toFixed(1) + '%' : '—'),
-          h('td', { style: Object.assign({}, S.td, S.tdL, { whiteSpace: 'normal', overflowWrap: 'anywhere' }) },
-            r.plan.slots.filter((sl) => sl.id).map((sl, k) => {
-              const g = ENGINE.gearById(sl.id)
-              return h('span', { key: k, style: S.gear },
-                (sl.slot === '補強' ? '补·' : '') + (g ? g[1] : '#' + sl.id) + (sl.star ? ' ★' + sl.star : ''))
-            })),
+          h('td', { style: Object.assign({}, S.td, S.tdL, { whiteSpace: 'normal', padding: '2px 6px' }) },
+            h('div', { style: { display: 'flex', flexDirection: 'column', gap: 0 } },
+              (function () {
+                let n = 0
+                return r.plan.slots.filter((sl) => sl.id).map((sl, k) => {
+                  const g = ENGINE.gearById(sl.id)
+                  const isEx = sl.slot === '補強'
+                  if (!isEx) n += 1
+                  return h('div', { key: k, style: { display: 'flex', alignItems: 'baseline', gap: 6, lineHeight: '16px' } },
+                    h('span', { style: { width: 16, textAlign: 'right', opacity: 0.5, fontSize: 10.5, flexShrink: 0 } }, isEx ? '补' : n),
+                    h('span', { style: { flex: 1, minWidth: 0 } }, g ? g[1] : '#' + sl.id),
+                    h('span', { style: { opacity: 0.65, fontSize: 10.5, whiteSpace: 'nowrap', flexShrink: 0 } }, sl.star ? '★' + sl.star : ''),
+                  )
+                })
+              })(),
+            )),
         ))),
       ),
     )
