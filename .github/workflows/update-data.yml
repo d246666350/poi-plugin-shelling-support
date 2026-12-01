@@ -1,0 +1,50 @@
+name: update-data
+
+# 每周一凌晨自动抓取上游数据、重建 lib/data-*.js 与 data/ 下的更新包
+# 也可以在 Actions 页面手动触发（Run workflow）
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'      # UTC 03:00 周一 = 北京时间 11:00 周一
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 抓取上游数据
+        run: python tools/fetch_sources.py
+
+      - name: 生成 data-*.js
+        run: python tools/build_data.py
+
+      - name: 打包更新包与清单
+        run: node scripts/gen-bundle.cjs
+
+      - name: 引擎自测
+        run: node scripts/test-engine.cjs
+
+      - name: 有变化就提交
+        run: |
+          if git diff --quiet -- lib data; then
+            echo "数据没有变化，跳过提交"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lib data
+          git commit -m "数据自动更新 $(date -u +%Y-%m-%d)"
+          git push

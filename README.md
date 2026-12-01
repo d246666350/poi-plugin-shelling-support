@@ -49,6 +49,27 @@ poi 里「设置 → 插件」输入 `poi-plugin-shelling-support` 回车，或�
 数据：内置 870 艘舰 / 742 件装备 / 1631 条蓝字规则 / 882 艘深海栖舰（kcwiki + api_start2 + sakura 蓝字库），
 随插件打包在 `lib/`。
 
+## 数据更新
+
+数据（舰娘 / 装备 / 蓝字 / 深海栖舰）随插件内置，另有可选的自动更新：
+
+- **自动**：`.github/workflows/update-data.yml` 每周一跑一次
+  `tools/fetch_sources.py` → `tools/build_data.py` → `scripts/gen-bundle.cjs`，
+  数据有变化就自动提交到 `main`。也可以去 Actions 页面手动触发。
+- **用户侧**：面板「数据 → 检查更新 → 下载并应用」，写到 `lib/data-override.js`，
+  重启后覆盖内置数据；点「恢复内置数据」可以退回。
+
+本地手动跑一遍：
+
+```bash
+python tools/fetch_sources.py     # 下载源文件到 tools/.cache/（已 gitignore）
+python tools/build_data.py        # 生成 lib/data-*.js
+node scripts/gen-bundle.cjs       # 生成 data/data-bundle.js + manifest.json
+node scripts/test-engine.cjs      # 自测
+```
+
+数据来源：kcwiki `kancolle-data`、`Tibowl/api_start2`、`@sakura2333/kancolle-data`。
+
 ## 自测
 
 ```bash
