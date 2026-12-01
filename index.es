@@ -102,7 +102,7 @@ const GOAL_NAME = { kill: '击沉', heavy: '大破', medium: '中破' }
 
 /* 组头提示：解释这个舰种在支援里的定位 */
 const GROUP_NOTE = {
-  '轻巡 · 雷巡': '只能占无航母路线的 1~2 格；价值≈重巡，低于轻母',
+  '轻巡 · 雷巡': '只列攻击 ≥120 的；只能占无航母路线的 1~2 格，价值≈重巡、低于轻母',
   '駆逐艦': '编成硬性要 2 艘',
   '战舰 · 航战': '支援主力，≥2 艘是炮击支援的硬条件',
   '重巡 · 航巡': '4 艘可走 4CA 路线',
@@ -832,12 +832,23 @@ class Panel extends React.Component {
         map[k].rows.push(r)
       })
       // 驱逐永远显示（编成硬性要求 2 艘）；其余舰种按「有没有实际击沉能力」决定
-      var ALWAYS = ['駆逐艦']     // 只有驱逐常驻（编成硬性要 2 艘），其余按目标动态
-      var SHOW_KILL = 10      // 最佳舰击沉率低于 10% 就不显示
+      var ALWAYS = ['駆逐艦']     // 只有驱逐常驻（编成硬性要 2 艘）
+      var SHOW_KILL = 10          // 其它舰种：最佳舰击沉率低于 10% 就不显示
+      var CL_MIN_ATTACK = 120     // 轻巡只留攻击 >=120 的（再低打不穿重甲）
       var hasTarget = !!st.enemyBoss
-      groups = Object.keys(map).map((k) => map[k]).filter(function (g) {
+
+      groups = Object.keys(map).map((k) => map[k]).map(function (g) {
+        // 轻巡不做整组隐藏，只挑「有计算价值」的那几艘
+        if (g.name === '轻巡 · 雷巡') {
+          var keep = g.rows.filter(function (r) { return r.attack >= CL_MIN_ATTACK })
+          return { name: g.name, stype: g.stype, rows: keep, filtered: g.rows.length - keep.length }
+        }
+        return g
+      }).filter(function (g) {
+        if (!g.rows.length) return false
         if (ALWAYS.indexOf(g.name) >= 0) return true
-        if (!hasTarget) return true          // 没选目标时按攻击力排，都显示
+        if (g.name === '轻巡 · 雷巡') return true     // 有攻击力够的才留（上面已筛）
+        if (!hasTarget) return true
         return (g.rows[0].kill || 0) >= SHOW_KILL
       })
       groups.forEach((g) => g.rows.sort((a, b) => (st.metric === 'kill' ? b.value - a.value : b.ratio - a.ratio)))
@@ -888,7 +899,7 @@ class Panel extends React.Component {
             h('div', { style: S.cardHead },
               h('span', { style: S.cardTitle }, g.name),
               GROUP_NOTE[g.name] ? h('span', { style: Object.assign({}, S.stat, { opacity: 0.55 }) }, GROUP_NOTE[g.name]) : null,
-              h('span', { style: S.stat }, g.rows.length + ' 艘可用'),
+              h('span', { style: S.stat }, g.rows.length + ' 艘可用' + (g.filtered ? '（另有 ' + g.filtered + ' 艘攻击 <120 已略去）' : '')),
               h('span', { style: { flex: 1 } }),
               h('span', { style: S.stat }, '最佳 ',
                 h('b', { style: S.statNum }, g.rows[0].ship[1]),
