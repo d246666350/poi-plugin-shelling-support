@@ -100,6 +100,15 @@ function save (k, v) { try { window.localStorage.setItem(k, JSON.stringify(v)) }
 const ENEMY_LIST = ENGINE ? ENGINE.enemyList.filter((e) => e[2] !== 13 && e[1].indexOf('小鬼') < 0 && e[3] + 0.7 * e[4] <= 183) : []
 const GOAL_NAME = { kill: '击沉', heavy: '大破', medium: '中破' }
 
+/* 组头提示：解释这个舰种在支援里的定位 */
+const GROUP_NOTE = {
+  '轻巡 · 雷巡': '只能占无航母路线的 1~2 格；价值≈重巡，低于轻母',
+  '駆逐艦': '编成硬性要 2 艘',
+  '战舰 · 航战': '支援主力，≥2 艘是炮击支援的硬条件',
+  '重巡 · 航巡': '4 艘可走 4CA 路线',
+  '空母 · 轻母': '空母系上限 1 艘，轻母最省',
+}
+
 /* 数据来源（点名字打开原站） */
 const SOURCES = [
   ['kcwiki 舰船数据', '舰娘与装备的编号、名称、属性', 'https://github.com/kcwiki/kancolle-data/blob/master/wiki/ship.json'],
@@ -823,7 +832,7 @@ class Panel extends React.Component {
         map[k].rows.push(r)
       })
       // 驱逐永远显示（编成硬性要求 2 艘）；其余舰种按「有没有实际击沉能力」决定
-      var ALWAYS = ['駆逐艦']
+      var ALWAYS = ['駆逐艦', '轻巡 · 雷巡']
       var SHOW_KILL = 10      // 最佳舰击沉率低于 10% 就不显示
       var hasTarget = !!st.enemyBoss
       groups = Object.keys(map).map((k) => map[k]).filter(function (g) {
@@ -878,6 +887,7 @@ class Panel extends React.Component {
         ? groups.map((g) => h('div', { key: g.name, style: S.card },
             h('div', { style: S.cardHead },
               h('span', { style: S.cardTitle }, g.name),
+              GROUP_NOTE[g.name] ? h('span', { style: Object.assign({}, S.stat, { opacity: 0.55 }) }, GROUP_NOTE[g.name]) : null,
               h('span', { style: S.stat }, g.rows.length + ' 艘可用'),
               h('span', { style: { flex: 1 } }),
               h('span', { style: S.stat }, '最佳 ',
