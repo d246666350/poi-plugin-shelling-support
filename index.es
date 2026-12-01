@@ -166,6 +166,7 @@ class Panel extends React.Component {
       enemyBoss: '',
       exShip: {},
       exGear: {},
+      showExclude: false,
       picker: null,        // null | 'ship' | 'gear'
       dataInfo: null,
       dataCheck: null,
@@ -366,7 +367,8 @@ class Panel extends React.Component {
         // 排行范围：全部舰娘（指导培养/获取）或只算已拥有
         let pool = fleet
         if (st.rankScope === 'all') {
-          pool = ENGINE.allShips().map((s) => ({
+          const all = (typeof ENGINE.allShips === 'function') ? ENGINE.allShips() : []
+          pool = all.map((s) => ({
             id: s[0], lv: 99, luck: s[17] || 10, exslot: true, cond: 85, fleet: 0,
           }))
         }
@@ -979,7 +981,7 @@ class Panel extends React.Component {
           ))
         : h('div', { style: S.dim }, '点「刷新排行」算出各舰种的支援价值与推荐配装。'),
       h('div', { style: Object.assign({}, S.dim, { marginTop: 8, lineHeight: 1.8 }) },
-        '默认对全部 ' + (ENGINE ? ENGINE.allShips().length : '') + ' 艘舰娘排名（灰字为未持有），可切「仅已拥有」。',
+        '默认对全部 ' + ((ENGINE && typeof ENGINE.allShips === 'function') ? ENGINE.allShips().length : '') + ' 艘舰娘排名（灰字为未持有），可切「仅已拥有」。',
         '驱逐固定显示（编成要 2 艘）；其余舰种按目标动态显示——',
         '该舰种最佳舰击沉率 < 10% 就不列（例如轻巡打重甲时）。',
         '每个舰种最多列前 ' + PER_GROUP + ' 艘，「推荐配装」是该舰在本页参数下的最优方案。'),
