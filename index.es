@@ -13,6 +13,23 @@ try {
   LOAD_ERR = e.message
 }
 
+/* poi 内部的取图接口（本地缓存优先，否则走游戏服地址） */
+let SHIP_IMG = null
+try {
+  SHIP_IMG = require('views/utils/ship-img')
+} catch (e) {
+  SHIP_IMG = null
+}
+
+function shipImgUrl (mstId, ip, version) {
+  if (!SHIP_IMG || !SHIP_IMG.getShipImgPath) return ''
+  try { return SHIP_IMG.getShipImgPath(mstId, 'remodel', false, ip, version) } catch (e) { return '' }
+}
+function gearImgUrl (mstId, ip, version) {
+  if (!SHIP_IMG || !SHIP_IMG.getSlotItemImgPath) return ''
+  try { return SHIP_IMG.getSlotItemImgPath(mstId, 'item_up', ip, version) } catch (e) { return '' }
+}
+
 /* ── 配色：半透明中性色，深浅主题都能融入 ── */
 const A = (alpha) => 'rgba(128,128,128,' + alpha + ')'
 const C = {
@@ -202,6 +219,29 @@ class Panel extends React.Component {
     }).filter(Boolean)
 
     return { fleet, items }
+  }
+
+  /** 游戏服 ip（poi 的图床前缀） */
+  serverIp () {
+    const srv = this.props.server
+    return (srv && srv.ip) ? srv.ip : undefined
+  }
+
+  /** 图版本号（变了会带 ?version=） */
+  shipVersion (mstId) {
+    try {
+      const sg = this.props.shipgraph
+      const e = sg && (sg[mstId] || (sg[String(mstId)]))
+      return e && e.api_version ? e.api_version[0] : undefined
+    } catch (e) { return undefined }
+  }
+
+  gearVersion (mstId) {
+    try {
+      const eq = this.props.equipsMaster
+      const e = eq && (eq[mstId] || eq[String(mstId)])
+      return e ? e.api_version : undefined
+    } catch (e) { return undefined }
   }
 
   availCount () {
@@ -555,9 +595,13 @@ class Panel extends React.Component {
             },
           }, label))),
         /* 网格 */
-        h('div', { style: { flex: 1, overflowY: 'auto', padding: 10, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6, alignContent: 'start' } },
+        h('div', { style: { flex: 1, overflowY: 'auto', padding: 10, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(168px, 1fr))', gap: 6, alignContent: 'start' } },
           list.length ? list.map((e) => {
             const on = !!picked[e.id]
+            const ip = this.serverIp()
+            const img = isShip
+              ? shipImgUrl(e.id, ip, this.shipVersion(e.id))
+              : gearImgUrl(e.id, ip, this.gearVersion(e.id))
             return h('div', {
               key: e.id,
               onClick: () => this.toggleEx(isShip ? 'exShip' : 'exGear', e.id),
@@ -565,10 +609,19 @@ class Panel extends React.Component {
               style: {
                 border: '1px solid ' + (on ? '#e03131' : C.line),
                 background: on ? 'rgba(224,49,49,.12)' : C.surface,
-                borderRadius: 4, padding: '5px 7px', cursor: 'pointer', lineHeight: 1.4,
-                display: 'flex', alignItems: 'center', gap: 6,
+                borderRadius: 4, padding: '4px 6px', cursor: 'pointer', lineHeight: 1.4,
+                display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden',
               },
             },
+              img ? h('img', {
+                src: img,
+                alt: '',
+                draggable: false,
+                style: isShip
+                  ? { width: 44, height: 56, objectFit: 'contain', flexShrink: 0 }
+                  : { width: 30, height: 30, objectFit: 'contain', flexShrink: 0 },
+                onError: (ev) => { ev.target.style.visibility = 'hidden' },
+              }) : null,
               h('span', { style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12 } }, e.name),
               isShip
                 ? h('span', { style: Object.assign({}, S.dim, { flexShrink: 0 }) }, 'Lv' + e.lv)
@@ -771,4 +824,7 @@ export const reactClass = connect((state) => ({
   equips: state.info.equips,
   fleets: state.info.fleets,
   airbase: state.info.airbase,
+  server: state.info.server,
+  shipgraph: state.const.$shipgraph,
+  equipsMaster: state.const.$equips,
 }))(Panel)
