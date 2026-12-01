@@ -1,6 +1,6 @@
 {
   "name": "poi-plugin-shelling-support",
-  "version": "0.3.1",
+  "version": "0.3.0",
   "description": "炮击支援舰队自动编成 —— 从 poi 读取舰娘/装备/舰队，按费效比算出道中与决战两套编成",
   "main": "index.es",
   "author": {
