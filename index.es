@@ -91,6 +91,16 @@ function save (k, v) { try { window.localStorage.setItem(k, JSON.stringify(v)) }
 const ENEMY_LIST = ENGINE ? ENGINE.enemyList.filter((e) => e[2] !== 13 && e[1].indexOf('小鬼') < 0 && e[3] + 0.7 * e[4] <= 183) : []
 const GOAL_NAME = { kill: '击沉', heavy: '大破', medium: '中破' }
 
+/* 数据来源（点名字打开原站） */
+const SOURCES = [
+  ['kcwiki 舰船数据', '舰娘与装备的编号、名称、属性', 'https://github.com/kcwiki/kancolle-data/blob/master/wiki/ship.json'],
+  ['kcwiki 敌舰数据', '深海栖舰的耐久/装甲/回避/运', 'https://github.com/kcwiki/kancolle-data/blob/master/wiki/enemy.json'],
+  ['api_start2', '游戏客户端主数据（属性、速力、搭载等）', 'https://github.com/Tibowl/api_start2'],
+  ['sakura 蓝字库', '装备组合加成（蓝字火力/雷装/爆装）', 'https://www.npmjs.com/package/@sakura2333/kancolle-data'],
+  ['改修表', '装备改修消耗与★加成', 'https://www.npmjs.com/package/@sakura2333/kancolle-data'],
+  ['kcwiki 支援舰队', '公式与编成条件', 'https://zh.kcwiki.cn/wiki/支援舰队'],
+]
+
 /* 舰种分组（api_stype） */
 const SHIP_GROUP = {
   11: '空母', 18: '空母', 7: '轻母',
@@ -384,6 +394,14 @@ class Panel extends React.Component {
     put('f1', res.dual ? res.night : res.single)
     if (res.dual) put('f2', res.boss)
     return JSON.stringify(out)
+  }
+
+  openUrl (url) {
+    try {
+      const { shell } = require('electron')
+      if (shell && shell.openExternal) { shell.openExternal(url); return }
+    } catch (e) {}
+    try { window.open(url, '_blank') } catch (e) { this.copyText(url, '链接') }
   }
 
   copyText (text, label) {
@@ -872,10 +890,13 @@ class Panel extends React.Component {
   }
 
   /* ── 数据页 ── */
-  /** 插件自身目录（拿不到 __dirname 时用 import.meta） */
+  /** 插件自身目录（poi 用 CJS 加载，__dirname 可用；再兜一层 require.resolve） */
   pluginDir () {
     try { if (typeof __dirname === 'string' && __dirname) return __dirname } catch (e) {}
-    try { return decodeURIComponent(new URL('.', import.meta.url).pathname).replace(/^\//, '') } catch (e) {}
+    try {
+      const path = require('path')
+      return path.dirname(require.resolve('./lib/load'))
+    } catch (e) {}
     return ''
   }
 
@@ -1011,7 +1032,7 @@ class Panel extends React.Component {
             row('蓝字规则', c['蓝字规则'] + ' 条'),
             row('深海栖舰', c['深海栖舰'] + ' 艘'),
             row('改修表', c['改修表'] + ' 条'),
-            row('来源', 'kcwiki（舰船/敌舰/装备）+ api_start2（属性）+ sakura 蓝字库 + 改修表'),
+            row('生成时间', (window.KC_DATA_BUILT || '内置数据（随插件打包）')),
           )),
       ),
       ov ? h('div', { style: S.card },
@@ -1023,6 +1044,25 @@ class Panel extends React.Component {
             row('下载时间', new Date(ov.mtime).toLocaleString()),
           )),
       ) : null,
+      h('div', { style: Object.assign({}, S.card, { marginTop: 10 }) },
+        h('div', { style: S.cardHead }, h('span', { style: S.cardTitle }, '数据来源'), h('span', { style: S.stat }, '点标题在新窗口打开，点右侧复制链接')),
+        h('table', { style: S.tbl },
+          h('tbody', null, SOURCES.map(([name, desc, url]) => h('tr', { key: name },
+            h('td', { style: Object.assign({}, S.td, S.tdL, { width: 150 }) },
+              h('a', {
+                href: url,
+                style: { color: '#4c8bf5', textDecoration: 'none', cursor: 'pointer' },
+                onClick: (ev) => { ev.preventDefault(); this.openUrl(url) },
+              }, name)),
+            h('td', { style: Object.assign({}, S.td, S.tdL, { opacity: 0.8 }) }, desc),
+            h('td', { style: Object.assign({}, S.td, S.tdL, { width: 60 }) },
+              h('span', {
+                style: { cursor: 'pointer', opacity: 0.6, fontSize: 11 },
+                onClick: () => this.copyText(url, name + ' 链接'),
+                title: url,
+              }, '复制')),
+          ))),
+      )),
       h('div', { style: Object.assign({}, S.dim, { marginTop: 8, lineHeight: 1.8 }) },
         '「检查更新」比较的是 GitHub 仓库里的 data/manifest.json；「下载并应用」会写 lib/data-override.js，',
         '重启 poi 后覆盖内置数据。想退回内置数据点「恢复内置数据」。'),
