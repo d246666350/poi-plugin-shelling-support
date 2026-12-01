@@ -21,9 +21,9 @@ try {
   SHIP_IMG = null
 }
 
-function shipImgUrl (mstId, ip, version) {
+function shipImgUrl (mstId, ip, version, type) {
   if (!SHIP_IMG || !SHIP_IMG.getShipImgPath) return ''
-  try { return SHIP_IMG.getShipImgPath(mstId, 'remodel', false, ip, version) } catch (e) { return '' }
+  try { return SHIP_IMG.getShipImgPath(mstId, type || 'card', false, ip, version) } catch (e) { return '' }
 }
 function gearImgUrl (mstId, ip, version) {
   if (!SHIP_IMG || !SHIP_IMG.getSlotItemImgPath) return ''
@@ -393,6 +393,17 @@ class Panel extends React.Component {
     this.copyText(url, target === 'jervis' ? 'jervis 链接' : 'noro6 链接')
   }
 
+  /** 表格里的小头像 */
+  thumb (shipId, h2, w2) {
+    const url = shipImgUrl(shipId, this.serverIp(), this.shipVersion(shipId), 'card')
+    if (!url) return null
+    return h('img', {
+      src: url, alt: '', draggable: false,
+      style: { width: w2 || 30, height: h2 || 38, objectFit: 'cover', objectPosition: 'top center', borderRadius: 3, flexShrink: 0, background: C.surface2 },
+      onError: (ev) => { ev.target.style.display = 'none' },
+    })
+  }
+
   /* ── 渲染小件 ── */
   select (label, value, options, onChange, width) {
     return h('div', { style: Object.assign({}, S.field, width ? { minWidth: width } : {}) },
@@ -438,8 +449,11 @@ class Panel extends React.Component {
             h('th', { key: t, style: Object.assign({}, S.th, i === 0 || i === 7 ? S.thL : {}) }, t)))),
         h('tbody', null, res.rows.map((r, i) => h('tr', { key: i },
           h('td', { style: Object.assign({}, S.td, S.tdL) },
-            h('span', { style: { fontWeight: 500 } }, r.ship[1]),
-            h('span', { style: S.dim }, ' Lv' + ((r.inst && r.inst.lv) || 99))),
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
+              this.thumb(r.ship[0]),
+              h('span', { style: { minWidth: 0 } },
+                h('span', { style: { fontWeight: 500 } }, r.ship[1]),
+                h('span', { style: S.dim }, ' Lv' + ((r.inst && r.inst.lv) || 99))))),
           h('td', { style: S.td }, r.plan.attack),
           h('td', { style: S.td }, r.ev.hitRate.toFixed(0) + '%'),
           h('td', { style: S.td }, r.ev.critRate + '%'),
@@ -465,13 +479,25 @@ class Panel extends React.Component {
 
   /** 主题色（跟 poi 的深/浅主题走） */
   theme () {
+    const isDark = (function () {
+      try {
+        const cls = (document.body.className || '') + ' ' + (document.documentElement.className || '')
+        return /dark/i.test(cls)
+      } catch (e) { return true }
+    })()
+    const fallback = isDark ? { bg: '#1f2226', fg: '#e6e6e6' } : { bg: '#ffffff', fg: '#1c2127' }
     try {
-      const cs = getComputedStyle(document.body)
-      const bg = cs.backgroundColor
-      const fg = cs.color
-      if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') return { bg, fg }
+      const el = document.querySelector('.pt-dark, .bp5-dark, .bp6-dark') || document.body
+      const cs = getComputedStyle(el)
+      const bg = cs.backgroundColor || ''
+      // 只接受不透明色（rgba 的 alpha 不是 0）
+      const m = bg.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/)
+      if (m) {
+        const alpha = m[4] === undefined ? 1 : parseFloat(m[4])
+        if (alpha >= 0.9) return { bg, fg: cs.color || fallback.fg }
+      }
     } catch (e) {}
-    return { bg: '#21252b', fg: '#e6e6e6' }
+    return fallback
   }
 
   toggleEx (which, id) {
@@ -563,11 +589,11 @@ class Panel extends React.Component {
     const picked = st[isShip ? 'exShip' : 'exGear']
 
     return h('div', {
-      style: { position: 'fixed', left: 0, top: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.55)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' },
+      style: { position: 'fixed', left: 0, top: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.62)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' },
       onClick: (ev) => { if (ev.target === ev.currentTarget) this.setState({ picker: null }) },
     },
       h('div', {
-        style: { width: 'min(980px, 94vw)', height: 'min(640px, 88vh)', background: th.bg, color: th.fg, border: '1px solid ' + C.line, borderRadius: 6, display: 'flex', flexDirection: 'column', boxShadow: '0 12px 40px rgba(0,0,0,.45)' },
+        style: { width: 'min(980px, 94vw)', height: 'min(640px, 88vh)', background: th.bg, color: th.fg, border: '1px solid ' + C.line, borderRadius: 6, opacity: 1, display: 'flex', flexDirection: 'column', boxShadow: '0 12px 40px rgba(0,0,0,.45)' },
       },
         /* 头部 */
         h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderBottom: '1px solid ' + C.line } },
@@ -595,22 +621,24 @@ class Panel extends React.Component {
             },
           }, label))),
         /* 网格 */
-        h('div', { style: { flex: 1, overflowY: 'auto', padding: 10, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(168px, 1fr))', gap: 6, alignContent: 'start' } },
+        h('div', { style: { flex: 1, overflowY: 'auto', padding: 10, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(146px, 1fr))', gap: 8, alignContent: 'start' } },
           list.length ? list.map((e) => {
             const on = !!picked[e.id]
             const ip = this.serverIp()
             const img = isShip
-              ? shipImgUrl(e.id, ip, this.shipVersion(e.id))
+              ? shipImgUrl(e.id, ip, this.shipVersion(e.id), 'card')
               : gearImgUrl(e.id, ip, this.gearVersion(e.id))
             return h('div', {
               key: e.id,
               onClick: () => this.toggleEx(isShip ? 'exShip' : 'exGear', e.id),
               title: e.name,
               style: {
-                border: '1px solid ' + (on ? '#e03131' : C.line),
-                background: on ? 'rgba(224,49,49,.12)' : C.surface,
-                borderRadius: 4, padding: '4px 6px', cursor: 'pointer', lineHeight: 1.4,
-                display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden',
+                border: on ? '2px solid #e03131' : '1px solid ' + C.line,
+                background: on ? 'rgba(224,49,49,.14)' : C.surface,
+                borderRadius: 4, padding: isShip ? 0 : '5px 7px', cursor: 'pointer',
+                lineHeight: 1.35, overflow: 'hidden', position: 'relative',
+                display: 'flex', flexDirection: isShip ? 'column' : 'row',
+                alignItems: isShip ? 'stretch' : 'center', gap: isShip ? 0 : 6,
               },
             },
               img ? h('img', {
@@ -618,15 +646,25 @@ class Panel extends React.Component {
                 alt: '',
                 draggable: false,
                 style: isShip
-                  ? { width: 44, height: 56, objectFit: 'contain', flexShrink: 0 }
+                  ? { width: '100%', height: 92, objectFit: 'cover', objectPosition: 'top center', display: 'block', background: C.surface2 }
                   : { width: 30, height: 30, objectFit: 'contain', flexShrink: 0 },
-                onError: (ev) => { ev.target.style.visibility = 'hidden' },
+                onError: (ev) => {
+                  // 卡片图取不到时退回战斗立绘
+                  if (isShip && !ev.target.dataset.fallback) {
+                    ev.target.dataset.fallback = '1'
+                    const alt = shipImgUrl(e.id, ip, this.shipVersion(e.id), 'remodel')
+                    if (alt) { ev.target.src = alt; return }
+                  }
+                  ev.target.style.display = 'none'
+                },
               }) : null,
-              h('span', { style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12 } }, e.name),
-              isShip
-                ? h('span', { style: Object.assign({}, S.dim, { flexShrink: 0 }) }, 'Lv' + e.lv)
-                : h('span', { style: Object.assign({}, S.dim, { flexShrink: 0 }) }, '×' + e.count),
-              on ? h('span', { style: { color: '#e03131', fontWeight: 700, flexShrink: 0 } }, '✓') : null,
+              h('div', { style: { padding: isShip ? '4px 7px 5px' : 0, display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 } },
+                h('span', { style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12 } }, e.name),
+                isShip
+                  ? h('span', { style: Object.assign({}, S.dim, { flexShrink: 0 }) }, 'Lv' + e.lv)
+                  : h('span', { style: Object.assign({}, S.dim, { flexShrink: 0 }) }, '×' + e.count),
+                on ? h('span', { style: { color: '#e03131', fontWeight: 700, flexShrink: 0 } }, '✓') : null,
+              ),
             )
           }) : h('div', { style: S.dim }, '没有匹配的条目'),
         ),
@@ -729,7 +767,10 @@ class Panel extends React.Component {
               h('th', { key: t, style: Object.assign({}, S.th, i <= 1 ? S.thL : {}) }, t)))),
           h('tbody', null, rows.map((r, i) => h('tr', { key: i },
             h('td', { style: Object.assign({}, S.td, S.tdL, { opacity: 0.6 }) }, i + 1),
-            h('td', { style: Object.assign({}, S.td, S.tdL) }, r.ship[1], h('span', { style: S.dim }, ' Lv' + ((r.inst && r.inst.lv) || 99))),
+            h('td', { style: Object.assign({}, S.td, S.tdL) },
+              h('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
+                this.thumb(r.ship[0], 28, 22),
+                h('span', null, r.ship[1], h('span', { style: S.dim }, ' Lv' + ((r.inst && r.inst.lv) || 99))))),
             h('td', { style: S.td }, r.attack),
             h('td', { style: S.td }, r.hitRate.toFixed(0) + '%'),
             h('td', { style: Object.assign({}, S.td, { color: r.kill >= 50 ? C.ok : 'inherit' }) }, r.kill ? r.kill.toFixed(1) + '%' : '—'),
@@ -766,6 +807,7 @@ class Panel extends React.Component {
       h('div', { style: S.msg }, st.msg),
       adv && !adv.error ? h('div', { style: S.card },
         h('div', { style: S.cardHead },
+          this.thumb(adv.ship[0], 40, 32),
           h('span', { style: S.cardTitle }, adv.ship[1]),
           h('span', { style: S.stat }, '当前配装 ' + (GOAL_NAME[st.goal] || '击沉') + ' ' + adv.baseValue.toFixed(1) + '%'),
           h('span', { style: S.stat }, '攻击 ' + adv.base.attack + ' · 命中 ' + adv.base.hitRate.toFixed(0) + '%'),
