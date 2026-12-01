@@ -807,10 +807,46 @@ class Panel extends React.Component {
     )
   }
 
-  /* ── 排行页 ── */
+  /* ── 排行页：按舰种分组，回答「这个舰种练谁、怎么配」 ── */
   renderRankTab () {
     const st = this.state
     const rows = st.rank
+    const PER_GROUP = 5
+
+    // 分组（按该舰种最高分排序）
+    let groups = []
+    if (rows && rows.length) {
+      const map = {}
+      rows.forEach((r) => {
+        const k = r.stypeName || '其它'
+        if (!map[k]) map[k] = { name: k, stype: r.stype, rows: [] }
+        map[k].rows.push(r)
+      })
+      groups = Object.keys(map).map((k) => map[k])
+      groups.forEach((g) => g.rows.sort((a, b) => (st.metric === 'kill' ? b.value - a.value : b.ratio - a.ratio)))
+      groups.sort((a, b) => {
+        const av = st.metric === 'kill' ? a.rows[0].value : a.rows[0].ratio
+        const bv = st.metric === 'kill' ? b.rows[0].value : b.rows[0].ratio
+        return bv - av
+      })
+    }
+
+    const gearLine = (r) => h('div', { style: { display: 'flex', flexDirection: 'column' } },
+      (function () {
+        let n = 0
+        return r.plan.slots.filter((sl) => sl.id).map((sl, k) => {
+          const g = ENGINE.gearById(sl.id)
+          const isEx = sl.slot === '補強'
+          if (!isEx) n += 1
+          const gi = gearImgUrl(sl.id, this.serverIp(), this.gearVersion(sl.id))
+          return h('div', { key: k, style: { display: 'flex', alignItems: 'center', gap: 4, lineHeight: '17px' } },
+            h('span', { style: { width: 12, textAlign: 'right', opacity: 0.45, fontSize: 10, flexShrink: 0 } }, isEx ? '补' : n),
+            gi ? h('img', { src: gi, alt: '', draggable: false, style: { width: 16, height: 16, objectFit: 'contain', flexShrink: 0 }, onError: (ev) => { ev.target.style.display = 'none' } }) : null,
+            h('span', { style: { whiteSpace: 'nowrap' } }, g ? g[1] : '#' + sl.id),
+            h('span', { style: { opacity: 0.6, fontSize: 10.5 } }, sl.star ? ' ★' + sl.star : ''))
+        })
+      }).call(this))
+
     return h('div', null,
       h('div', { style: Object.assign({}, S.bar, { alignItems: 'flex-end' }) },
         this.select('战术目标', st.goal, [['kill', '击沉'], ['heavy', '大破'], ['medium', '中破']], (v) => this.set('goal', v, 'kc_sup_goal'), 84),
@@ -821,27 +857,47 @@ class Panel extends React.Component {
         h(Button, { intent: 'primary', icon: 'chart', loading: st.busy, onClick: this.runRank }, st.busy ? '计算中' : '刷新排行'),
       ),
       h('div', { style: S.msg }, st.msg),
-      rows && rows.length ? h('div', { style: S.card },
-        h('div', { style: S.cardHead }, h('span', { style: S.cardTitle }, '支援排行'), h('span', { style: S.stat }, '按' + (st.metric === 'ratio' ? '费效比' : '收益') + '排序 · 前 ' + rows.length + ' 艘')),
-        h('table', { style: S.tbl },
-          h('colgroup', null, [44, 150, 56, 56, 62, 62, 62, 62, 66].map((w, i) => h('col', { key: i, style: { width: w } }))),
-          h('thead', null, h('tr', null,
-            ['#', '舰娘', '攻击', '命中', '击沉', '大破', '中破', '资源', '费效比'].map((t, i) =>
-              h('th', { key: t, style: Object.assign({}, S.th, i <= 1 ? S.thL : {}) }, t)))),
-          h('tbody', null, rows.map((r, i) => h('tr', { key: i },
-            h('td', { style: Object.assign({}, S.td, S.tdL, { opacity: 0.6 }) }, i + 1),
-            h('td', { style: Object.assign({}, S.td, S.tdL) },
-              h('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
-                this.thumb(r.ship[0], 64),
-                h('span', null, r.ship[1], h('span', { style: S.dim }, ' Lv' + ((r.inst && r.inst.lv) || 99))))),
-            h('td', { style: S.td }, r.attack),
-            h('td', { style: S.td }, r.hitRate.toFixed(0) + '%'),
-            h('td', { style: Object.assign({}, S.td, { color: r.kill >= 50 ? C.ok : 'inherit' }) }, r.kill ? r.kill.toFixed(1) + '%' : '—'),
-            h('td', { style: S.td }, r.heavy ? r.heavy.toFixed(1) + '%' : '—'),
-            h('td', { style: S.td }, r.medium ? r.medium.toFixed(1) + '%' : '—'),
-            h('td', { style: S.td }, r.cost),
-            h('td', { style: S.td }, r.ratio.toFixed(3)),
-          ))))) : h('div', { style: S.dim }, '点「刷新排行」算出所有可用舰娘的支援价值。'),
+
+      groups.length
+        ? groups.map((g) => h('div', { key: g.name, style: S.card },
+            h('div', { style: S.cardHead },
+              h('span', { style: S.cardTitle }, g.name),
+              h('span', { style: S.stat }, g.rows.length + ' 艘可用'),
+              h('span', { style: { flex: 1 } }),
+              h('span', { style: S.stat }, '最佳 ',
+                h('b', { style: S.statNum }, g.rows[0].ship[1]),
+                ' · 击沉 ' + g.rows[0].kill.toFixed(1) + '%',
+                ' · 费效比 ' + g.rows[0].ratio.toFixed(3)),
+            ),
+            h('table', { style: S.tbl },
+              h('colgroup', null,
+                [44, 200, 52, 52, 60, 60, 60, 70].map((w, i) => h('col', { key: i, style: { width: w } })),
+                h('col')),
+              h('thead', null, h('tr', null,
+                ['#', '舰娘', '攻击', '命中', '击沉', '大破', '资源', '费效比', '推荐配装']
+                  .map((t, i) => h('th', { key: t, style: Object.assign({}, S.th, i <= 1 || i === 8 ? S.thL : {}) }, t)))),
+              h('tbody', null, g.rows.slice(0, PER_GROUP).map((r, i) => h('tr', { key: i },
+                h('td', { style: Object.assign({}, S.td, S.tdL, { opacity: 0.5 }) }, i + 1),
+                h('td', { style: Object.assign({}, S.td, S.tdL) },
+                  h('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
+                    this.thumb(r.ship[0], 46),
+                    h('span', { style: { whiteSpace: 'nowrap' } },
+                      h('span', { style: { fontWeight: i === 0 ? 600 : 400 } }, r.ship[1]),
+                      h('span', { style: S.dim }, ' Lv' + ((r.inst && r.inst.lv) || 99))))),
+                h('td', { style: S.td }, r.attack),
+                h('td', { style: S.td }, r.hitRate.toFixed(0) + '%'),
+                h('td', { style: Object.assign({}, S.td, { color: r.kill >= 50 ? C.ok : 'inherit' }) }, r.kill ? r.kill.toFixed(1) + '%' : '—'),
+                h('td', { style: S.td }, r.heavy ? r.heavy.toFixed(1) + '%' : '—'),
+                h('td', { style: S.td }, r.cost),
+                h('td', { style: S.td }, r.ratio.toFixed(3)),
+                h('td', { style: Object.assign({}, S.td, S.tdL, { padding: '2px 6px' }) }, gearLine(r)),
+              ))),
+            ),
+          ))
+        : h('div', { style: S.dim }, '点「刷新排行」算出各舰种的支援价值与推荐配装。'),
+      h('div', { style: Object.assign({}, S.dim, { marginTop: 8, lineHeight: 1.8 }) },
+        '每个舰种最多列前 ' + PER_GROUP + ' 艘；「推荐配装」是该舰在本页参数下的最优方案。',
+        '培养优先级看「费效比」与「击沉」两列。'),
     )
   }
 
