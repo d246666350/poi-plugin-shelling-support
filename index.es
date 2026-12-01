@@ -1129,6 +1129,7 @@ class Panel extends React.Component {
         try {
           const m = JSON.parse(body)
           const local = this.builtinInfo().counts
+          const mf = this.readManifest()          // 本地当前生效的数据清单（之前引用成未定义变量了）
           const diff = []
           if (m.counts) {
             if (m.counts.ships !== local['舰娘']) diff.push('舰娘 ' + local['舰娘'] + ' → ' + m.counts.ships)
@@ -1155,7 +1156,6 @@ class Panel extends React.Component {
     req.setTimeout(15000, () => { try { req.destroy() } catch (e) {} })
   }
 
-  /** 下载 bundle 覆盖到 lib/data-override.js */
   /** 取一个 URL（返回 Buffer），带状态码检查与一次重试 */
   fetchUrl (url, cb) {
     let https
