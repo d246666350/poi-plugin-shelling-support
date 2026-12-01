@@ -404,16 +404,25 @@ class Panel extends React.Component {
 
   /** 表格里的小头像 */
   thumb (shipId, h2, w2) {
+    const hh = h2 || 88
+    const ww = w2 || Math.round(hh * 1.85)
+    let inner = null
     if (PoiAvatar) {
-      try { return h(PoiAvatar, { mstId: shipId, height: h2 || 88 }) } catch (e) {}
+      try { inner = h(PoiAvatar, { mstId: shipId, height: hh }) } catch (e) { inner = null }
     }
-    const url = shipImgUrl(shipId, this.serverIp(), this.shipVersion(shipId), 'card')
-    if (!url) return null
-    return h('img', {
-      src: url, alt: '', draggable: false,
-      style: { width: w2 || 30, height: h2 || 38, objectFit: 'cover', objectPosition: 'top center', borderRadius: 3, flexShrink: 0, background: C.surface2 },
-      onError: (ev) => { ev.target.style.display = 'none' },
-    })
+    if (!inner) {
+      const url = shipImgUrl(shipId, this.serverIp(), this.shipVersion(shipId), 'card')
+      if (!url) return null
+      inner = h('img', {
+        src: url, alt: '', draggable: false,
+        style: { width: ww, height: hh, objectFit: 'cover', objectPosition: 'top center', display: 'block', borderRadius: 3, background: C.surface2 },
+        onError: (ev) => { ev.target.style.display = 'none' },
+      })
+    }
+    // 外层给死宽度并禁止压缩，否则会被同行的舰名挤扁
+    return h('div', {
+      style: { width: ww, height: hh, flexShrink: 0, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 3 },
+    }, inner)
   }
 
   /* ── 渲染小件 ── */
@@ -455,7 +464,7 @@ class Panel extends React.Component {
       ),
       h('table', { style: S.tbl },
         h('colgroup', null,
-          [200, 46, 46, 46, 56, 56, 56, 320].map((w, i) => h('col', { key: i, style: { width: w } })),
+          [256, 46, 46, 46, 56, 56, 56, 320].map((w, i) => h('col', { key: i, style: { width: w } })),
           h('col')),
         h('thead', null,
           h('tr', null,
@@ -487,7 +496,7 @@ class Panel extends React.Component {
                   return h('div', { key: k, style: { display: 'flex', alignItems: 'center', gap: 4, lineHeight: '17px' } },
                     h('span', { style: { width: 12, textAlign: 'right', opacity: 0.45, fontSize: 10, flexShrink: 0 } }, isEx ? '补' : n),
                     gi ? h('img', { src: gi, alt: '', draggable: false, style: { width: 18, height: 18, objectFit: 'contain', flexShrink: 0 }, onError: (ev) => { ev.target.style.display = 'none' } }) : null,
-                    h('span', { style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, g ? g[1] : '#' + sl.id),
+                    h('span', { style: { flex: 1, minWidth: 0, whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: '15px' } }, g ? g[1] : '#' + sl.id),
                     h('span', { style: { opacity: 0.65, fontSize: 10.5, whiteSpace: 'nowrap', flexShrink: 0 } }, sl.star ? '★' + sl.star : ''))
                 })
               }).call(this))),
