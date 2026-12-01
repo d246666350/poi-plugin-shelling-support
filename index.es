@@ -464,11 +464,11 @@ class Panel extends React.Component {
       ),
       h('table', { style: S.tbl },
         h('colgroup', null,
-          [236, 44, 44, 44, 52, 52, 52, 66, 66, 66].map((w, i) => h('col', { key: i, style: { width: w } })),
+          [236, 44, 44, 66, 44, 44, 52, 52, 52, 66].map((w, i) => h('col', { key: i, style: { width: w } })),
           h('col')),
         h('thead', null,
           h('tr', null,
-            ['舰娘', '攻击', '命中', '暴击', '击沉', '大破', '中破', '期望', '命中项', '回避项', '配装']
+            ['舰娘', '攻击', '运', '命中项', '命中', '暴击', '击沉', '大破', '中破', '期望', '配装']
               .map((t, i) => h('th', { key: t, style: Object.assign({}, S.th, i === 0 || i === 10 ? S.thL : {}) }, t)))),
         h('tbody', null, res.rows.map((r, i) => h('tr', { key: i },
           h('td', { style: Object.assign({}, S.td, S.tdL) },
@@ -478,14 +478,15 @@ class Panel extends React.Component {
                 h('span', { style: { fontWeight: 500 } }, r.ship[1]),
                 h('span', { style: S.dim }, ' Lv' + ((r.inst && r.inst.lv) || 99))))),
           h('td', { style: S.td }, r.plan.attack),
+          h('td', { style: Object.assign({}, S.td, { opacity: 0.8 }) }, (r.inst && r.inst.luck !== undefined) ? r.inst.luck : (r.ship[17] || 0)),
+          h('td', { style: Object.assign({}, S.td, { opacity: 0.75 }) }, r.ev.term ? Math.round(r.ev.term) : '—'),
           h('td', { style: S.td }, r.ev.hitRate.toFixed(0) + '%'),
           h('td', { style: S.td }, r.ev.critRate + '%'),
           h('td', { style: Object.assign({}, S.td, { color: r.ev.kill >= 50 ? C.ok : 'inherit', fontWeight: r.ev.kill >= 50 ? 600 : 400 }) }, r.ev.kill ? r.ev.kill.toFixed(1) + '%' : '—'),
           h('td', { style: S.td }, r.ev.heavy ? r.ev.heavy.toFixed(1) + '%' : '—'),
           h('td', { style: S.td }, r.ev.medium ? r.ev.medium.toFixed(1) + '%' : '—'),
           h('td', { style: S.td }, r.ev.expected ? r.ev.expected.toFixed(0) : '—'),
-          h('td', { style: Object.assign({}, S.td, { opacity: 0.75 }) }, r.ev.term ? Math.round(r.ev.term) : '—'),
-          h('td', { style: Object.assign({}, S.td, { opacity: 0.75 }) }, r.ev.evade ? Math.round(r.ev.evade) : '—'),
+
           h('td', { style: Object.assign({}, S.td, S.tdL, { whiteSpace: 'normal', padding: '2px 6px' }) },
             h('div', { style: { display: 'flex', flexDirection: 'column' } },
               (function () {
