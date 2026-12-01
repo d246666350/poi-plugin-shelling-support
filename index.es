@@ -178,6 +178,7 @@ class Panel extends React.Component {
       rankScope: ls('kc_sup_rank_scope', 'all'),   // all / owned
       ownedIds: {},
       gearShip: '',
+      gearBase: ls('kc_sup_gear_base', 'current'),   // current / optimal
       gearResult: null,
     }
   }
@@ -392,13 +393,38 @@ class Panel extends React.Component {
         const st = this.state
         const base = this.baseParams(fleet, items)
         const inst = fleet.filter((f) => f.id === +st.gearShip)[0] || { id: +st.gearShip, lv: 99 }
+        // 找出这艘舰在 poi 里的实例，读出它现在装了什么
+        const baseSlots = st.gearBase === 'current' ? this.currentSlots(+st.gearShip) : null
         const adv = ENGINE.gearAdvice(+st.gearShip, inst, Object.assign({}, base, {
           invList: items,
+          baseSlots: baseSlots,
           enemy: this.enemyOf(st.enemyBoss || st.enemyNight),
         }))
         this.setState({ busy: false, msg: adv.error || '完成', gearResult: adv })
       } catch (e) { this.setState({ busy: false, msg: '配装失败：' + e.message }) }
     }, 30)
+  }
+
+  /** 从 poi 数据里读出某艘舰当前装了什么（含补强槽） */
+  currentSlots (shipId) {
+    const ships = this.props.ships || {}
+    const equips = this.props.equips || {}
+    let inst = null
+    Object.keys(ships).forEach(function (k) {
+      const sh = ships[k]
+      if (!inst && sh && sh.api_ship_id === shipId) inst = sh
+    })
+    if (!inst) return null
+    const out = []
+    ;(inst.api_slot || []).forEach(function (iid, i) {
+      const eq = equips[iid]
+      if (eq && eq.api_slotitem_id) out.push({ id: eq.api_slotitem_id, star: eq.api_level || 0, slot: i })
+    })
+    if (inst.api_slot_ex > 0) {
+      const eq = equips[inst.api_slot_ex]
+      if (eq && eq.api_slotitem_id) out.push({ id: eq.api_slotitem_id, star: eq.api_level || 0, slot: '補強' })
+    }
+    return out.length ? out : null
   }
 
   /* ── 导出 ── */
@@ -979,6 +1005,7 @@ class Panel extends React.Component {
           (v) => this.set('gearShip', v), 220),
         this.select('战术目标', st.goal, [['kill', '击沉'], ['heavy', '大破'], ['medium', '中破']], (v) => this.set('goal', v, 'kc_sup_goal'), 84),
         this.select('目标', st.enemyBoss, [['', '（不选，按攻击力）']].concat(ENEMY_LIST.map((e) => [String(e[0]), e[1] + ' · HP' + e[3] + ' 甲' + e[4]])), (v) => this.set('enemyBoss', v), 200),
+        this.select('基准', st.gearBase, [['current', '当前配装'], ['optimal', '最优配装']], (v) => this.set('gearBase', v, 'kc_sup_gear_base'), 110),
         h('span', { style: { flex: 1 } }),
         h(Button, { intent: 'primary', icon: 'wrench', loading: st.busy, onClick: this.runGear }, st.busy ? '分析中' : '分析配装'),
       ),
@@ -987,8 +1014,13 @@ class Panel extends React.Component {
         h('div', { style: S.cardHead },
           this.thumb(adv.ship[0], 72),
           h('span', { style: S.cardTitle }, adv.ship[1]),
-          h('span', { style: S.stat }, '当前配装 ' + (GOAL_NAME[st.goal] || '击沉') + ' ' + adv.baseValue.toFixed(1) + '%'),
+          h('span', { style: Object.assign({}, S.stat, { fontWeight: 600 }) },
+            (adv.fromCurrent ? '当前配装' : '最优配装') + ' ' + (GOAL_NAME[st.goal] || '击沉') + ' ' + adv.baseValue.toFixed(1) + '%'),
           h('span', { style: S.stat }, '攻击 ' + adv.base.attack + ' · 命中 ' + adv.base.hitRate.toFixed(0) + '%'),
+          h('span', { style: { flex: 1 } }),
+          adv.optimalValue !== null && adv.optimalValue !== undefined
+            ? h('span', { style: S.stat }, '全部重配上限 ' + h('b', { style: S.statNum }, adv.optimalValue.toFixed(1) + '%'))
+            : null,
         ),
         h('table', { style: S.tbl },
           h('colgroup', null, [70, 240, 80, 80, 200].map((w, i) => h('col', { key: i, style: { width: w } }))),
@@ -997,18 +1029,24 @@ class Panel extends React.Component {
           h('tbody', null, adv.slots.map((s, i) => {
             const cur = ENGINE.gearById(s.current.id)
             const best = s.top[0]
+            const better = best && best.delta > 0.05
             return h('tr', { key: i },
               h('td', { style: Object.assign({}, S.td, S.tdL, { opacity: 0.6 }) }, s.slot === '補強' ? '补强' : '第' + (s.slot + 1)),
               h('td', { style: Object.assign({}, S.td, S.tdL) }, cur ? cur[1] : '#' + s.current.id, h('span', { style: S.dim }, s.current.star ? ' ★' + s.current.star : '')),
               h('td', { style: S.td }, s.currentValue.toFixed(1) + '%'),
-              h('td', { style: Object.assign({}, S.td, S.tdL) }, best ? best.name : '—'),
-              h('td', { style: Object.assign({}, S.td, { color: best && best.delta > 0.01 ? C.ok : 'inherit', fontWeight: best && best.delta > 0.01 ? 600 : 400 }) },
-                best ? (best.delta > 0 ? '+' : '') + best.delta.toFixed(1) + 'pp' : '—'),
+              better
+                ? h('td', { style: Object.assign({}, S.td, S.tdL) }, best.name + (best.star ? ' ★' + best.star : ''))
+                : h('td', { style: Object.assign({}, S.td, S.tdL, { opacity: 0.45 }) }, '（换单件没有提升）'),
+              better
+                ? h('td', { style: Object.assign({}, S.td, { color: C.ok, fontWeight: 600 }) }, '+' + best.delta.toFixed(1) + 'pp')
+                : h('td', { style: Object.assign({}, S.td, { opacity: 0.45 }) }, '—'),
             )
           })),
         ),
         h('div', { style: Object.assign({}, S.dim, { padding: '6px 10px' }) },
-          '每行只换这一件、其它保持当前最优，看收益变化。负数表示换成它会变差（当前已经是最优）。'),
+          adv.fromCurrent
+            ? '以你现在装着的装备为基准，每行只换这一件、其它不动，看收益变化。'
+            : '以自动最优配装为基准，每行只换这一件、其它不动，看收益变化。'),
       ) : null,
     )
   }
