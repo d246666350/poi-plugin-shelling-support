@@ -824,9 +824,17 @@ class Panel extends React.Component {
       })
       groups = Object.keys(map).map((k) => map[k])
       groups.forEach((g) => g.rows.sort((a, b) => (st.metric === 'kill' ? b.value - a.value : b.ratio - a.ratio)))
+      const ORDER = ['战舰 · 航战', '重巡 · 航巡', '空母 · 轻母']
       groups.sort((a, b) => {
         const av = st.metric === 'kill' ? a.rows[0].value : a.rows[0].ratio
         const bv = st.metric === 'kill' ? b.rows[0].value : b.rows[0].ratio
+        const ai = ORDER.indexOf(a.name)
+        const bi = ORDER.indexOf(b.name)
+        if (ai >= 0 || bi >= 0) {
+          if (ai < 0) return 1
+          if (bi < 0) return -1
+          return ai - bi
+        }
         return bv - av
       })
     }
