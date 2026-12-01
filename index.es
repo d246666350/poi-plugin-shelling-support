@@ -162,8 +162,9 @@ class Panel extends React.Component {
       template: ls('kc_sup_template', 'free'),
       minLv: 90,
       targetAtk: 171,
-      enemyNight: '',
-      enemyBoss: '',
+      // 默认目标：駆逐ナ級後期型elite（HP66 / 装甲63）—— 道中与决战都用这个
+      enemyNight: '1743',
+      enemyBoss: '1743',
       exShip: {},
       exGear: {},
       showExclude: false,
