@@ -82,6 +82,31 @@ node scripts/gen-bundle.cjs       # 生成 data/data-bundle.js + manifest.json
 node scripts/test-engine.cjs      # 自测
 ```
 
+## 发布
+
+用 GitHub Actions + npm Trusted Publisher（OIDC）自动发布，**不需要 2FA、不需要 token**：
+
+```powershell
+# 1. 改代码后升版本号（package.json 的 version）
+# 2. 重新生成数据清单
+node scripts/gen-bundle.cjs
+# 3. 提交并打标签
+git add -A
+git commit -m "0.x.y: ..."
+git tag v0.x.y
+git push origin main --tags
+```
+
+推送标签会触发 `.github/workflows/publish.yml`（约 45 秒）：
+
+```
+checkout → setup-node → npm@latest → node scripts/test-engine.cjs → npm publish --provenance
+```
+
+发出来的包带 provenance（构建来源证明）。只推 main 不打标签则不会发布。
+
+数据更新另有一条独立的 workflow（`update-data.yml`，每周一自动跑），跟发版互不影响。
+
 ## 自测
 
 ```bash
