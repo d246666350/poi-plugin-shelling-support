@@ -1,7 +1,7 @@
 {
   "name": "poi-plugin-shelling-support",
-  "version": "0.3.0",
-  "description": "炮击支援舰队自动编成 —— 从 poi 读取舰娘/装备/舰队，按费效比算出道中与决战两套编成",
+  "version": "0.3.1",
+  "description": "炮击支援编成助手 —— 读 poi 数据算道中/决战双支援，含按舰种排行（培养参考）、逐件换装收益、数据自动更新",
   "main": "index.es",
   "author": {
     "name": "止水"
@@ -11,11 +11,13 @@
     "poi",
     "kancolle",
     "poi-plugin",
-    "support"
+    "support",
+    "支援",
+    "編成"
   ],
   "poiPlugin": {
     "title": "支援编成",
-    "description": "按费效比自动编成炮击支援（道中 / 决战双支援）",
+    "description": "双支援编成（费效比/击沉/大破/中破）、按舰种排行、换装收益分析、数据自动更新",
     "icon": "fa/anchor"
   },
   "repository": {
