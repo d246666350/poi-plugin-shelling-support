@@ -92,6 +92,15 @@ function fmtTime (iso) {
   } catch (e) { return '' }
 }
 
+/* 百分比显示：99.96% 不能四舍五入成 100%（会让人以为必沉） */
+function fmtPct (x, digits) {
+  if (!isFinite(x) || x <= 0) return '0%'
+  if (x >= 100) return '100%'
+  const d = digits === undefined ? 1 : digits
+  if (x >= 100 - 0.5 / Math.pow(10, d)) return '>' + (100 - 1 / Math.pow(10, d)).toFixed(d) + '%'
+  return x.toFixed(d) + '%'
+}
+
 function ls (k, d) {
   try { const v = window.localStorage.getItem(k); return v ? JSON.parse(v) : d } catch (e) { return d }
 }
@@ -527,7 +536,6 @@ class Panel extends React.Component {
     if (!res || !res.rows) return null
     const v = res.verdict
     const killSum = res.rows.reduce((a, r) => a + (r.ev.kill || 0), 0)
-    const survive = res.rows.reduce((a, r) => a * (1 - Math.min(1, Math.max(0, (r.ev.kill || 0) / 100))), 1)
     return h('div', { style: S.card },
       h('div', { style: S.cardHead },
         h('span', { style: S.cardTitle }, title),
@@ -538,7 +546,6 @@ class Panel extends React.Component {
         h('span', { style: S.stat }, v ? ENGINE.compText(v.c) : ''),
         h('span', { style: { flex: 1 } }),
         h('span', { style: S.stat }, '期望击沉 ', h('b', { style: S.statNum }, (killSum / 100).toFixed(2))),
-        h('span', { style: S.stat }, '击沉率 ', h('b', { style: S.statNum }, ((1 - survive) * 100).toFixed(1) + '%')),
         h('span', { style: S.stat }, '资源 ', h('b', { style: S.statNum }, res.fuel + ' / ' + res.ammo)),
         h('span', { style: S.stat }, '费效比 ', h('b', { style: S.statNum }, (res.total / Math.max(1, res.cost)).toFixed(3))),
       ),
@@ -1341,7 +1348,8 @@ class Panel extends React.Component {
             : this.renderDataTab(),
       this.renderPicker(),
       h('div', { style: Object.assign({}, S.dim, { marginTop: 8, lineHeight: 1.7 }) },
-        '数值取 Lv99 满值 · 命中按正常疲劳（闪会更高）· 支援发动率不计 · 敌方阵形未建模 · 未补给舰与陆航占用装备已排除'),
+        '数值取 Lv99 满值 · 命中按正常疲劳（闪会更高）· 支援发动率不计 · 敌方阵形未建模 · 未补给舰与陆航占用装备已排除',
+),
     )
   }
 }
